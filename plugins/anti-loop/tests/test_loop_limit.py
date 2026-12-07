@@ -128,6 +128,17 @@ class LoopLimitTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 0)
         self.assertIn("failed 2 times", json.loads(completed.stdout)["hookSpecificOutput"]["additionalContext"])
 
+    def test_antigravity_post_tool_and_post_invocation_injection(self) -> None:
+        fail_ev = {"hookEventName": "PostToolUse", "conversationId": "agy-loop", "error": "exit status 1", "toolCall": {"name": "run_command", "args": {"CommandLine": "pytest -q"}}}
+        edit_ev = {"hookEventName": "PostToolUse", "conversationId": "agy-loop", "toolCall": {"name": "edit_file", "args": {"Path": "a.py"}}}
+        self.assertEqual(LOOP.handle_event(fail_ev, now=1, db_path=self.db_path), {})
+        self.assertEqual(LOOP.handle_event({"hookEventName": "PostInvocation", "conversationId": "agy-loop"}, now=2, db_path=self.db_path), {})
+        LOOP.handle_event(edit_ev, now=3, db_path=self.db_path)
+        LOOP.handle_event(fail_ev, now=4, db_path=self.db_path)
+        second = LOOP.handle_event({"hookEventName": "PostInvocation", "conversationId": "agy-loop"}, now=5, db_path=self.db_path)
+        self.assertIn("failed 2 times", second["injectSteps"][0]["systemMessage"]["systemMessage"])
+        self.assertEqual(LOOP.handle_event({"hookEventName": "PostInvocation", "conversationId": "agy-loop"}, now=6, db_path=self.db_path), {})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,7 +25,20 @@ from typing import Any
 LOOP_LIMIT = 3
 TTL_SECONDS = 24 * 60 * 60
 DEFAULT_DB_PATH = Path(tempfile.gettempdir()) / "special-anti-loop" / "state.sqlite3"
-MUTATING_TOOLS = {"edit", "write", "multiedit", "notebookedit", "apply_patch", "applypatch"}
+MUTATING_TOOLS = {
+    "edit",
+    "write",
+    "multiedit",
+    "notebookedit",
+    "apply_patch",
+    "applypatch",
+    "edit_file",
+    "write_file",
+    "write_to_file",
+    "replace_file_content",
+    "multi_replace_file_content",
+    "notebook_edit",
+}
 SHELL_TOOL_HINTS = ("bash", "shell", "exec", "command", "terminal")
 MUTATING_COMMAND_PATTERNS = (
     re.compile(r"(^|[^<>])>{1,2}\s*[^&|\s]"),          # output redirection into a file
@@ -61,6 +74,7 @@ CREATE TABLE IF NOT EXISTS loops (
     command_hash TEXT NOT NULL,
     failures INTEGER NOT NULL DEFAULT 0,
     mutation_pending INTEGER NOT NULL DEFAULT 1,
+    notified_failures INTEGER NOT NULL DEFAULT 0,
     updated_at REAL NOT NULL,
     PRIMARY KEY (session_hash, command_hash)
 );
@@ -140,6 +154,9 @@ def _connect(db_path: str | os.PathLike[str] | None) -> sqlite3.Connection:
     connection = sqlite3.connect(path, timeout=2.0, isolation_level=None)
     connection.execute("PRAGMA busy_timeout = 2000")
     connection.executescript(SCHEMA)
+    cols = {row[1] for row in connection.execute("PRAGMA table_info(loops)").fetchall()}
+    if "notified_failures" not in cols:
+        connection.execute("ALTER TABLE loops ADD COLUMN notified_failures INTEGER NOT NULL DEFAULT 0")
     return connection
 
 
@@ -167,12 +184,14 @@ def _message(command: str, failures: int) -> dict[str, Any]:
 def handle_event(event: Any, *, now: float | None = None, db_path: str | os.PathLike[str] | None = None) -> dict[str, Any] | None:
     if not isinstance(event, dict):
         return None
-    event_name = event.get("hook_event_name")
-    if event_name not in {"PostToolUse", "SessionEnd"}:
-        return None
-    session_id = event.get("session_id")
+    is_agy = "hookEventName" in event
+    event_name = event.get("hookEventName") if is_agy else event.get("hook_event_name")
+    valid_events = {"PostToolUse", "PostInvocation"} if is_agy else {"PostToolUse", "SessionEnd"}
+    if event_name not in valid_events:
+        return {} if is_agy else None
+    session_id = event.get("conversationId") if is_agy else event.get("session_id")
     if not isinstance(session_id, str) or not session_id:
-        return None
+        return {} if is_agy else None
     timestamp = float(now) if now is not None else datetime.now(tz=timezone.utc).timestamp()
     session_hash = _hash("session", session_id)
     try:
@@ -181,17 +200,37 @@ def handle_event(event: Any, *, now: float | None = None, db_path: str | os.Path
             if event_name == "SessionEnd":
                 connection.execute("DELETE FROM loops WHERE session_hash = ?", (session_hash,))
                 return None
-            tool_name = event.get("tool_name")
+            if is_agy and event_name == "PostInvocation":
+                row = connection.execute(
+                    "SELECT command_hash, failures FROM loops WHERE session_hash = ? AND failures >= 2 AND failures > notified_failures ORDER BY failures DESC, updated_at DESC LIMIT 1",
+                    (session_hash,),
+                ).fetchone()
+                if not row:
+                    return {}
+                cmd_hash, failures = row
+                connection.execute(
+                    "UPDATE loops SET notified_failures = ? WHERE session_hash = ? AND command_hash = ?",
+                    (failures, session_hash, cmd_hash),
+                )
+                msg = _message("verification command", int(failures))["hookSpecificOutput"]["additionalContext"]
+                return {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
+            if is_agy:
+                tool_call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+                tool_name = tool_call.get("name")
+                tool_input = tool_call.get("args")
+            else:
+                tool_name = event.get("tool_name")
+                tool_input = event.get("tool_input")
             if not isinstance(tool_name, str):
-                return None
-            kind, command = classify(tool_name, event.get("tool_input"))
+                return {} if is_agy else None
+            kind, command = classify(tool_name, tool_input)
             if kind == "mutation":
                 connection.execute("UPDATE loops SET mutation_pending = 1, updated_at = ? WHERE session_hash = ?", (timestamp, session_hash))
-                return None
+                return {} if is_agy else None
             if kind != "verification":
-                return None
+                return {} if is_agy else None
             command_hash = _hash("command", command)
-            failed = looks_failed(event.get("tool_response"))
+            failed = (bool(event.get("error")) or looks_failed(event.get("tool_response"))) if is_agy else looks_failed(event.get("tool_response"))
             connection.execute("BEGIN IMMEDIATE")
             try:
                 row = connection.execute(
@@ -201,12 +240,12 @@ def handle_event(event: Any, *, now: float | None = None, db_path: str | os.Path
                 failures, pending = (row[0], row[1]) if row else (0, 1)
                 if not failed:
                     connection.execute(
-                        "INSERT INTO loops (session_hash, command_hash, failures, mutation_pending, updated_at) VALUES (?, ?, 0, 1, ?) "
-                        "ON CONFLICT(session_hash, command_hash) DO UPDATE SET failures = 0, mutation_pending = 1, updated_at = excluded.updated_at",
+                        "INSERT INTO loops (session_hash, command_hash, failures, mutation_pending, notified_failures, updated_at) VALUES (?, ?, 0, 1, 0, ?) "
+                        "ON CONFLICT(session_hash, command_hash) DO UPDATE SET failures = 0, mutation_pending = 1, notified_failures = 0, updated_at = excluded.updated_at",
                         (session_hash, command_hash, timestamp),
                     )
                     connection.execute("COMMIT")
-                    return None
+                    return {} if is_agy else None
                 if pending or failures == 0:
                     failures += 1
                 connection.execute(
@@ -218,11 +257,13 @@ def handle_event(event: Any, *, now: float | None = None, db_path: str | os.Path
             except BaseException:
                 connection.execute("ROLLBACK")
                 raise
+            if is_agy:
+                return {}
             if failures >= 2 and (pending or failures == 1):
                 return _message(command, failures)
             return None
     except (OSError, TypeError, ValueError, sqlite3.Error):
-        return None
+        return {} if is_agy else None
 
 
 def main() -> int:

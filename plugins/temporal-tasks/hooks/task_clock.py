@@ -444,10 +444,51 @@ def handle_event(
 
     if not isinstance(event, dict):
         return None
+    timestamp = float(now) if now is not None else datetime.now(tz=timezone.utc).timestamp()
+
+    if "hookEventName" in event:
+        agy_name = event.get("hookEventName")
+        conv_id = event.get("conversationId")
+        if not isinstance(conv_id, str) or not conv_id:
+            return {}
+        turn_id = _hash_identifier("agy-turn", str(event.get("lastUserInput", "")))[:16]
+        try:
+            with closing(_connect(db_path)) as connection:
+                if agy_name == "PreInvocation":
+                    s_hash, t_hash = _hash_identifier("session", conv_id), _hash_identifier("turn", turn_id)
+                    existing = connection.execute(
+                        "SELECT 1 FROM turns WHERE session_hash = ? AND turn_hash = ?",
+                        (s_hash, t_hash),
+                    ).fetchone()
+                    if existing:
+                        return {}
+                    out = _user_prompt_submit(connection, {"session_id": conv_id, "turn_id": turn_id}, timestamp)
+                    if out:
+                        ctx = out["hookSpecificOutput"]["additionalContext"]
+                        return {"injectSteps": [{"systemMessage": {"systemMessage": ctx}}]}
+                    return {}
+                tool_call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+                synth = {
+                    "session_id": conv_id,
+                    "turn_id": turn_id,
+                    "tool_use_id": tool_call.get("id"),
+                    "tool_name": tool_call.get("name"),
+                    "tool_input": tool_call.get("args"),
+                    "tool_response": {"error": event.get("error", "")},
+                }
+                if agy_name == "PreToolUse":
+                    _pre_tool_use(connection, synth, timestamp)
+                    return {"decision": "allow"}
+                if agy_name == "PostToolUse":
+                    _post_tool_use(connection, synth, timestamp)
+                    return {}
+                return {}
+        except (OSError, TypeError, ValueError, sqlite3.Error):
+            return {}
+
     event_name = event.get("hook_event_name")
     if event_name not in {"UserPromptSubmit", "PreToolUse", "PostToolUse", "SessionEnd"}:
         return None
-    timestamp = float(now) if now is not None else datetime.now(tz=timezone.utc).timestamp()
 
     try:
         with closing(_connect(db_path)) as connection:

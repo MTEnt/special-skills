@@ -17,7 +17,20 @@ POLICY = """Anti-Amnesia recent-work policy:
 
 
 def build_output(event: dict[str, Any]) -> dict[str, Any] | None:
-    """Return model context only for the SessionStart event."""
+    """Return model context only for the SessionStart event across Claude Code, Codex, and Antigravity."""
+    if "hookEventName" in event:
+        if event.get("hookEventName") != "SessionStart":
+            return {}
+        return {
+            "injectSteps": [
+                {
+                    "systemMessage": {
+                        "systemMessage": POLICY,
+                    }
+                }
+            ]
+        }
+
     if event.get("hook_event_name") != "SessionStart":
         return None
 

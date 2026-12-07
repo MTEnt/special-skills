@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 - 2026-12-07
+
+- Support Google Antigravity `PreInvocation`, `PreToolUse`, and `PostToolUse` camelCase hook payloads alongside Claude Code and Codex.
+
 ## 0.2.2 - 2026-12-07
 
 - Vendor `task-contract.schema.json` inside `skills/task-clock/references/` and clarify standalone `npx skills add` behavior when plugin hooks are absent.

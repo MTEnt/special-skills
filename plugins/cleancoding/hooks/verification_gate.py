@@ -22,7 +22,20 @@ import time
 from pathlib import Path
 from typing import Any
 
-MUTATING_TOOLS = {"edit", "write", "multiedit", "notebookedit", "apply_patch", "applypatch"}
+MUTATING_TOOLS = {
+    "edit",
+    "write",
+    "multiedit",
+    "notebookedit",
+    "apply_patch",
+    "applypatch",
+    "edit_file",
+    "write_file",
+    "write_to_file",
+    "replace_file_content",
+    "multi_replace_file_content",
+    "notebook_edit",
+}
 SHELL_TOOL_HINTS = ("bash", "shell", "exec", "command", "terminal")
 MUTATING_COMMAND_PATTERNS = (
     re.compile(r"(^|[^<>])>{1,2}\s*[^&|\s]"),          # output redirection into a file
@@ -126,6 +139,97 @@ def has_receipt(message: str) -> bool:
     return ("RECEIPT" in message and "Verified:" in message) or "LOOP LIMIT REACHED" in message
 
 
+def _read_agy_last_message(event: dict[str, Any]) -> str | None:
+    if isinstance(event.get("last_assistant_message"), str):
+        return event["last_assistant_message"]
+    transcript = event.get("transcriptPath")
+    if not isinstance(transcript, str) or not transcript:
+        return None
+    path = Path(transcript)
+    if not path.is_file():
+        return None
+    try:
+        with path.open("rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            handle.seek(max(0, size - 65536))
+            tail = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in reversed(tail.splitlines()):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict) and entry.get("type") == "PLANNER_RESPONSE":
+            content = entry.get("content")
+            return content if isinstance(content, str) else ""
+    return None
+
+
+def _handle_antigravity_event(
+    event: dict[str, Any],
+    *,
+    timestamp: float,
+    state_dir: str | os.PathLike[str] | None,
+    strict: bool,
+) -> dict[str, Any]:
+    event_name = event.get("hookEventName")
+    if event_name == "SessionStart":
+        return {"injectSteps": [{"systemMessage": {"systemMessage": SESSION_CONTEXT}}]}
+    session_id = event.get("conversationId")
+    if not isinstance(session_id, str) or not session_id:
+        return {}
+    path = _state_path(session_id, state_dir)
+    tool_call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+    tool_name = tool_call.get("name") if isinstance(tool_call.get("name"), str) else ""
+    tool_args = tool_call.get("args")
+    if event_name == "PreToolUse":
+        if strict and classify_tool(tool_name, tool_args) == "mutation":
+            state = _load_state(path)
+            if not state.get("verification_at") and not state.get("mutation_at"):
+                return {
+                    "decision": "deny",
+                    "reason": (
+                        "Clean-coding strict preflight: run a baseline test, failure reproduction, "
+                        "or scripts/validate_task_contract.py before the first file mutation."
+                    ),
+                }
+        return {"decision": "allow"}
+    if event_name == "PostToolUse":
+        kind = classify_tool(tool_name, tool_args)
+        if kind != "neutral":
+            state = _load_state(path)
+            state[f"{kind}_at"] = timestamp
+            _save_state(path, state, timestamp)
+        return {}
+    if event_name == "Stop":
+        if event.get("continuationActive") or event.get("terminationReason", "NO_TOOL_CALL") != "NO_TOOL_CALL":
+            return {}
+        state = _load_state(path)
+        mutated_at = state.get("mutation_at")
+        if not mutated_at:
+            return {}
+        message = _read_agy_last_message(event)
+        if message is None:
+            return {}
+        if has_receipt(message):
+            _save_state(path, {"mutation_at": None, "verification_at": None}, timestamp)
+            _cleanup_expired(path.parent, timestamp)
+            return {}
+        verified_at = state.get("verification_at")
+        unverified = not verified_at or float(verified_at) < float(mutated_at)
+        reason = (
+            "Completion gate: this session changed files but the final response has no receipt. "
+            + ("No verification command has run since the last file change; run the acceptance checks now. "
+               if unverified else "")
+            + "Then end with the RECEIPT block (Outcome, Changed, Verified, Unverified, Open), "
+            "or with LOOP LIMIT REACHED if the stop rule applies."
+        )
+        return {"decision": "continue", "reason": reason}
+    return {}
+
+
 def handle_event(
     event: Any,
     *,
@@ -138,13 +242,18 @@ def handle_event(
         return None
     event_name = event.get("hook_event_name")
     timestamp = float(now) if now is not None else time.time()
+    strict = (os.environ.get("CLEANCODING_STRICT_PREFLIGHT") == "1") if strict_preflight is None else strict_preflight
+    if "hookEventName" in event:
+        try:
+            return _handle_antigravity_event(event, timestamp=timestamp, state_dir=state_dir, strict=strict)
+        except OSError:
+            return {}
     if event_name == "SessionStart":
         return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": SESSION_CONTEXT}}
     session_id = event.get("session_id")
     if not isinstance(session_id, str) or not session_id:
         return None
     path = _state_path(session_id, state_dir)
-    strict = (os.environ.get("CLEANCODING_STRICT_PREFLIGHT") == "1") if strict_preflight is None else strict_preflight
     try:
         if event_name == "PreToolUse":
             tool_name = event.get("tool_name")

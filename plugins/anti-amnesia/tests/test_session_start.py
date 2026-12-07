@@ -39,6 +39,12 @@ class SessionStartHookTests(unittest.TestCase):
     def test_non_session_event_produces_no_context(self) -> None:
         module = load_hook_module()
         self.assertIsNone(module.build_output({"hook_event_name": "Stop"}))
+        self.assertEqual(module.build_output({"hookEventName": "Stop"}), {})
+
+    def test_antigravity_session_start_emits_inject_steps(self) -> None:
+        module = load_hook_module()
+        output = module.build_output({"hookEventName": "SessionStart", "conversationId": "c1"})
+        self.assertIn("RECEIPT", output["injectSteps"][0]["systemMessage"]["systemMessage"])
 
     def test_cli_emits_valid_hook_json(self) -> None:
         event = {

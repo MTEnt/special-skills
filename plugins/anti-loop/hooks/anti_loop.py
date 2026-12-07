@@ -53,7 +53,7 @@ def _extract_paths(tool_input: Any) -> list[str]:
     if isinstance(command, str):
         found.extend(PATCH_PATH_PATTERN.findall(command))
 
-    for key in ("file_path", "path"):
+    for key in ("file_path", "path", "Path"):
         value = tool_input.get(key)
         if isinstance(value, str):
             found.append(value)
@@ -90,6 +90,14 @@ def _is_control_surface(path: str) -> bool:
 def handle_event(event: Any) -> dict[str, Any] | None:
     if not isinstance(event, dict):
         return None
+
+    if "hookEventName" in event:
+        agy_event = event.get("hookEventName")
+        if agy_event == "SessionStart":
+            return {"injectSteps": [{"systemMessage": {"systemMessage": SESSION_CONTEXT}}]}
+        if agy_event == "PreToolUse":
+            return {"decision": "allow"}
+        return {}
 
     event_name = event.get("hook_event_name")
     if event_name == "SessionStart":

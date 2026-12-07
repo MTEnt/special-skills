@@ -1,7 +1,7 @@
 {
   "name": "anti-amnesia",
   "displayName": "Anti Amnesia",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Answers retrospective questions from the recorded session and closes work with the shared handoff receipt.",
   "author": {
     "name": "MTEnt",

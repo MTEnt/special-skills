@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 - 2026-12-07
+
+- Support Google Antigravity camelCase lifecycle hook payloads (`hookEventName`, `conversationId`, `toolCall`, `continuationActive`, and `transcriptPath` `PLANNER_RESPONSE` receipt checks) alongside Claude Code and Codex.
+
 ## 1.1.0 - 2026-12-07
 
 - Add `skills/cleancoding/scripts/validate_task_contract.py` and vendor `task-contract.schema.json` inside `references/` for standalone `npx skills add` installs.

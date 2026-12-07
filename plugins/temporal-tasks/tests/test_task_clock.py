@@ -305,6 +305,16 @@ class TaskClockTests(unittest.TestCase):
         self.assertEqual(malformed.returncode, 0)
         self.assertEqual(malformed.stdout, "")
 
+    def test_antigravity_pre_invocation_and_tool_events(self) -> None:
+        first = TASK_CLOCK.handle_event({"hookEventName": "PreInvocation", "conversationId": "agy-c1", "lastUserInput": "build feature"}, now=100, db_path=self.db_path)
+        self.assertIn("Task clock:", first["injectSteps"][0]["systemMessage"]["systemMessage"])
+        repeat = TASK_CLOCK.handle_event({"hookEventName": "PreInvocation", "conversationId": "agy-c1", "lastUserInput": "build feature"}, now=105, db_path=self.db_path)
+        self.assertEqual(repeat, {})
+        pre = TASK_CLOCK.handle_event({"hookEventName": "PreToolUse", "conversationId": "agy-c1", "lastUserInput": "build feature", "toolCall": {"id": "t1", "name": "run_command", "args": {"CommandLine": "pytest"}}}, now=106, db_path=self.db_path)
+        self.assertEqual(pre, {"decision": "allow"})
+        post = TASK_CLOCK.handle_event({"hookEventName": "PostToolUse", "conversationId": "agy-c1", "lastUserInput": "build feature", "toolCall": {"id": "t1", "name": "run_command", "args": {"CommandLine": "pytest"}}}, now=110, db_path=self.db_path)
+        self.assertEqual(post, {})
+
 
 if __name__ == "__main__":
     unittest.main()

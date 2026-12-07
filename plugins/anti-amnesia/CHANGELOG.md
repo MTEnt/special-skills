@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-07
+
+- Support Google Antigravity `SessionStart` `injectSteps` payloads alongside Claude Code and Codex.
+
 ## 0.2.1 - 2026-10-23
 
 - Remove the redundant Claude hook manifest reference; keep automatic hooks/hooks.json discovery.

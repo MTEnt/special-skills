@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5 - 2026-12-07
+
+- Support Google Antigravity camelCase lifecycle hook payloads (`SessionStart`, `PreToolUse`, `PostToolUse`, and `PostInvocation` loop reminders) alongside Claude Code and Codex.
+
 ## 0.3.4 - 2026-12-07
 
 - Vendor `task-contract.schema.json` inside `skills/anti-loop/references/`, synchronize verification and mutation classifiers with `cleancoding`, and detect Windows PowerShell file-mutating cmdlets and `Invoke-Pester` runs.

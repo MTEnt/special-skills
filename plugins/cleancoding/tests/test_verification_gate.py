@@ -166,6 +166,20 @@ class GateBehaviorTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 0)
         self.assertEqual(json.loads(completed.stdout)["decision"], "block")
 
+    def test_antigravity_camelcase_lifecycle_and_transcript_receipt(self) -> None:
+        transcript = self.state_dir / "transcript.jsonl"
+        transcript.write_text(json.dumps({"type": "PLANNER_RESPONSE", "content": "Edited file without receipt."}) + "\n", encoding="utf-8")
+        start = GATE.handle_event({"hookEventName": "SessionStart", "conversationId": "agy-1"}, now=1, state_dir=self.state_dir)
+        self.assertIn("RECEIPT", start["injectSteps"][0]["systemMessage"]["systemMessage"])
+        allow = GATE.handle_event({"hookEventName": "PreToolUse", "conversationId": "agy-1", "toolCall": {"name": "edit_file", "args": {"Path": "a.py"}}}, now=2, state_dir=self.state_dir)
+        self.assertEqual(allow["decision"], "allow")
+        GATE.handle_event({"hookEventName": "PostToolUse", "conversationId": "agy-1", "toolCall": {"name": "edit_file", "args": {"Path": "a.py"}}}, now=3, state_dir=self.state_dir)
+        stop = GATE.handle_event({"hookEventName": "Stop", "conversationId": "agy-1", "terminationReason": "NO_TOOL_CALL", "continuationActive": False, "transcriptPath": str(transcript)}, now=4, state_dir=self.state_dir)
+        self.assertEqual(stop["decision"], "continue")
+        transcript.write_text(json.dumps({"type": "PLANNER_RESPONSE", "content": RECEIPT}) + "\n", encoding="utf-8")
+        ok = GATE.handle_event({"hookEventName": "Stop", "conversationId": "agy-1", "terminationReason": "NO_TOOL_CALL", "continuationActive": False, "transcriptPath": str(transcript)}, now=5, state_dir=self.state_dir)
+        self.assertEqual(ok, {})
+
 
 if __name__ == "__main__":
     unittest.main()
