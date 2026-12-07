@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 - 2026-12-07
+
+- Validate optional `compatibility`, `license`, and `allowed-tools` frontmatter fields, require double-quoted `${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` command paths, and scan skill Markdown for invisible or bidirectional Unicode, unsafe link schemes, and suspicious HTML-comment instructions.
+
 ## 1.0.1 - 2026-10-23
 
 - Parse frontmatter with PyYAML, reject invalid YAML, and correct default hook packaging guidance. Install the bundled requirements before running the linter.

@@ -36,8 +36,12 @@ class FailureDetectionTests(unittest.TestCase):
 
     def test_classification(self) -> None:
         self.assertEqual(LOOP.classify("Bash", {"command": "cd repo && python -m unittest  test_x"}), ("verification", "python -m unittest test_x"))
+        self.assertEqual(LOOP.classify("PowerShell", {"CommandLine": "Set-Location repo; Invoke-Pester"}), ("verification", "Invoke-Pester"))
+        self.assertEqual(LOOP.classify("PowerShell", {"command": "Set-Content -Path a.py -Value 1"}), ("mutation", "Set-Content -Path a.py -Value 1"))
+        self.assertEqual(LOOP.classify("Bash", {"command": "cargo nextest run"}), ("verification", "cargo nextest run"))
         self.assertEqual(LOOP.classify("Edit", {"file_path": "a.py"}), ("mutation", ""))
         self.assertEqual(LOOP.classify("Bash", {"command": "cat a.py"}), ("neutral", ""))
+        self.assertEqual(LOOP.classify("PowerShell", {"command": "Get-Content README.md"}), ("neutral", ""))
         self.assertEqual(LOOP.classify("local_shell", {"command": ["bash", "-lc", "npm test"]})[0], "verification")
 
 

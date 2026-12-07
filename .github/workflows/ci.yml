@@ -62,17 +62,3 @@ jobs:
         run: |
           cd plugins/skill-authoring/skills/skill-authoring
           python -m unittest discover -s tests -v
-
-  content-skill:
-    name: facebook-content-studio validation
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: plugins/facebook-content-studio/skills/facebook-content-studio
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-      - run: node scripts/validate-skill.mjs
-      - run: node scripts/validate-post-package.mjs examples/post-package.example.json

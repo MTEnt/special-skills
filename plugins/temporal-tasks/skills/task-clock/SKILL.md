@@ -3,7 +3,7 @@ name: task-clock
 description: "Estimate difficulty and active-work budgets for substantive multi-step work. Before tools, report `Task budget: SCORE/10 (CONFIDENCE) · expected RANGE · reassess after CHECKPOINT without progress.` Reassess when deterministic elapsed-time or repeated-call signals show the route may be stale. Skip casual conversation and trivial one-step answers."
 license: MIT
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
   author: MTEnt
 ---
 
@@ -50,7 +50,7 @@ After initial inspection, visibly re-score only when the total changes by at lea
 
 ## React to clock signals
 
-The bundled hook supplies UTC start metadata and deterministic signals at supported lifecycle boundaries. It cannot interrupt uninterrupted reasoning or a tool that is still running.
+When installed as a plugin, the bundled hook supplies UTC start metadata and deterministic signals at supported lifecycle boundaries; on standalone skill hosts without plugin hooks, compare observed timestamps manually as tool calls return. A hook cannot interrupt uninterrupted reasoning or a tool that is still running.
 
 Pause before the next action and reassess when any of these is true:
 
@@ -73,4 +73,4 @@ Decision: <changed route, justified continuation, or blocked>
 
 Time alone never triggers the `LOOP LIMIT REACHED` receipt. The shared three-failed-loops rule remains authoritative; repeated fingerprints and elapsed thresholds are reassessment evidence only.
 
-The budget fields (score, confidence, expected range, checkpoint) are the `budget` object of the repository's shared task contract, so `anti-loop` and `cleancoding` can refer to the same estimate.
+The budget fields (score, confidence, expected range, checkpoint) are the `budget` object of [task-contract.schema.json](references/task-contract.schema.json), so `anti-loop` and `cleancoding` can refer to the same estimate.

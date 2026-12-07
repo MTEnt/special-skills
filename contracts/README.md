@@ -6,11 +6,11 @@ These files are the single authoritative source for behavior that more than one 
 | --- | --- | --- |
 | Task contract | [`task-contract.schema.json`](./task-contract.schema.json) | `cleancoding` (acceptance contract), `anti-loop` (task anchor), `temporal-tasks` (budget fields) |
 | Repeated-attempt stop rule | [`loop-limit.md`](./loop-limit.md) | `cleancoding`, `anti-loop`; the `anti-loop` hook emits the same receipt |
-| Handoff receipt | [`handoff-receipt.md`](./handoff-receipt.md) | `cleancoding`, `anti-amnesia` |
+| Handoff receipt | [`handoff-receipt.md`](./handoff-receipt.md) | `cleancoding`, `anti-amnesia`, `trust-boundary-audit` |
 
 ## Embedding rule
 
-Copy the block between `<!-- contract:<name>:start -->` and `<!-- contract:<name>:end -->` exactly, markers included. Change the contract here first, then re-copy it into every embedding package in the same commit.
+For Markdown contracts, copy the block between `<!-- contract:<name>:start -->` and `<!-- contract:<name>:end -->` exactly, markers included. For JSON Schemas (`*.schema.json`), copy the file verbatim into each consuming skill's `references/` directory so standalone `npx skills add` installations remain self-contained. Change the file in `contracts/` first, then re-copy it into every consuming package in the same commit; `scripts/validate_repo.py` verifies both forms byte for byte.
 
 ## Task contract fields
 

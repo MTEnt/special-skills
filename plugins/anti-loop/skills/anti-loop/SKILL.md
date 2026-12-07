@@ -3,7 +3,7 @@ name: anti-loop
 description: Keep coding and planning tasks scoped to the requested outcome, prevent unrequested architecture or process growth, and stop repeated failed attempts with the shared three-loop rule. Use when implementing, refactoring, debugging, planning repository changes, or modifying agent workflows. Do not use to reject complexity the user explicitly requested or that a demonstrated safety or correctness risk requires.
 license: MIT
 metadata:
-  version: "0.3.3"
+  version: "0.3.4"
   author: MTEnt
 ---
 
@@ -13,7 +13,7 @@ Deliver the smallest sufficient change that meets the user's actual acceptance c
 
 ## Anchor the task
 
-Before expanding the implementation, derive a task contract from the request and inspected evidence (field names follow the repository's shared `contracts/task-contract.schema.json`):
+Before expanding the implementation, derive a task contract from the request and inspected evidence (field names follow [task-contract.schema.json](references/task-contract.schema.json)):
 
 - outcome: the observable result the user asked for;
 - acceptance checks: the smallest checks that demonstrate that result;
@@ -38,7 +38,7 @@ Before adding a dependency, abstraction, schema, workflow step, agent instructio
 
 If those questions do not have concrete answers, omit the addition or ask the user to authorize the scope expansion. An adjacent improvement is not part of the task merely because it was noticed.
 
-Do not turn a single failure into permanent governance. Prefer repairing the immediate defect and collecting evidence before adding a lasting control. The bundled `PreToolUse` hook warns, without blocking, when an edit touches persistent agent or workflow control files.
+Do not turn a single failure into permanent governance. Prefer repairing the immediate defect and collecting evidence before adding a lasting control. When installed as a plugin, the bundled `PreToolUse` hook warns, without blocking, when an edit touches persistent agent or workflow control files.
 
 <!-- contract:loop-limit:start -->
 ## Stop after three failed loops
@@ -63,7 +63,7 @@ Next step: Waiting for user direction.
 Continue unrelated work only when it cannot alter or conceal the blocked problem. After direction, keep the existing count unless the direction changes the causal track or scope. Use the receipt only when work actually stops under this rule; a warning that allowed an action is not a stop.
 <!-- contract:loop-limit:end -->
 
-The bundled `PostToolUse` hook counts the same verification command failing again after a corrective change and injects a reminder at the second failure and the receipt requirement at the third. A plan is a hypothesis, not an obligation: after each failed attempt, use the new evidence to change the hypothesis. Distinct failures discovered while making real progress are not the same loop.
+When installed as a plugin, the bundled `PostToolUse` hook counts the same verification command failing again after a corrective change and injects a reminder at the second failure and the receipt requirement at the third; on standalone skill hosts without plugin hooks, track the loop log directly in context. A plan is a hypothesis, not an obligation: after each failed attempt, use the new evidence to change the hypothesis. Distinct failures discovered while making real progress are not the same loop.
 
 ## Close and stop
 

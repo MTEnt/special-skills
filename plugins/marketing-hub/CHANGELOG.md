@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.3 - 2026-12-07
+
+- Add `evals/run_routing_eval.py` and `tests/test_routing_eval.py` to execute and grade the 44-skill routing benchmark offline or against live Claude Code and Codex runners.
+
 ## 2.0.2 - 2026-10-23
 
 - Quote skill descriptions for strict YAML compatibility.

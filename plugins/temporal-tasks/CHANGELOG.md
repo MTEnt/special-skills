@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-07
+
+- Vendor `task-contract.schema.json` inside `skills/task-clock/references/` and clarify standalone `npx skills add` behavior when plugin hooks are absent.
+
 ## 0.2.1 - 2026-10-23
 
 - Remove the redundant Claude hook manifest reference; keep automatic hooks/hooks.json discovery.

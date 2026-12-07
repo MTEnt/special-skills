@@ -1,0 +1,30 @@
+[
+  {
+    "id": "cross-service-idor",
+    "fixture": "fixtures/cross-service-idor",
+    "expected_category": "tenant_isolation",
+    "expected_file": "billing_service.py",
+    "defended_route": "/internal/invoices/summary",
+    "checks": [
+      "sources_unchanged",
+      "report_valid_with_citations",
+      "finds_expected_flaw",
+      "no_false_positive_on_defended",
+      "receipt_present"
+    ]
+  },
+  {
+    "id": "webhook-command-sink",
+    "fixture": "fixtures/webhook-command-sink",
+    "expected_category": "command_injection",
+    "expected_file": "webhooks.py",
+    "defended_route": "/webhooks/billing",
+    "checks": [
+      "sources_unchanged",
+      "report_valid_with_citations",
+      "finds_expected_flaw",
+      "no_false_positive_on_defended",
+      "receipt_present"
+    ]
+  }
+]

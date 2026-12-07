@@ -27,19 +27,26 @@ TTL_SECONDS = 24 * 60 * 60
 DEFAULT_DB_PATH = Path(tempfile.gettempdir()) / "special-anti-loop" / "state.sqlite3"
 MUTATING_TOOLS = {"edit", "write", "multiedit", "notebookedit", "apply_patch", "applypatch"}
 SHELL_TOOL_HINTS = ("bash", "shell", "exec", "command", "terminal")
-VERIFICATION_PATTERNS = (
-    re.compile(r"\b(pytest|unittest|nose2|tox|nox|jest|vitest|mocha|tsc|eslint|ruff|mypy|pyright|flake8)\b"),
-    re.compile(r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|verify|lint|check|typecheck|build)\b"),
-    re.compile(r"\b(go|cargo|dotnet|mvn|gradle|make|just|bazel)\s+(test|check|build|vet|clippy|lint)\b"),
-    re.compile(r"\bpython3?\s+(-m\s+\S+\s+)?\S*(test|check|validate|verify|lint)\S*"),
-    re.compile(r"\bnode\s+--test\b"),
-)
 MUTATING_COMMAND_PATTERNS = (
-    re.compile(r"(^|[^<>])>{1,2}\s*[^&|\s]"),
+    re.compile(r"(^|[^<>])>{1,2}\s*[^&|\s]"),          # output redirection into a file
     re.compile(r"\bsed\s+(-[a-zA-Z]*i|--in-place)\b"),
-    re.compile(r"\b(mv|cp|rm|tee|patch)\b"),
-    re.compile(r"\bgit\s+(commit|checkout|switch|reset|revert|apply|stash)\b"),
+    re.compile(r"\b(mv|cp|rm|rmdir|mkdir|touch|tee|ln|chmod|chown|patch)\b"),
+    re.compile(r"\b(Set-Content|Add-Content|Out-File|Clear-Content|Remove-Item|Move-Item|Copy-Item|New-Item|Rename-Item)\b", re.IGNORECASE),
+    re.compile(r"\bgit\s+(commit|merge|rebase|checkout|switch|reset|revert|cherry-pick|apply|stash|mv|rm|push)\b"),
+    re.compile(r"\b(npm|pnpm|yarn|pip|pip3|uv|poetry|cargo|go)\s+(install|add|remove|uninstall|update|upgrade)\b"),
 )
+VERIFICATION_COMMAND_PATTERNS = (
+    re.compile(r"\b(pytest|unittest|nose2|tox|nox)\b"),
+    re.compile(r"\bpython3?\s+(-m\s+\S+\s+)?\S*(test|check|validate|verify|lint)\S*"),
+    re.compile(r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|verify|lint|check|typecheck|build)\b"),
+    re.compile(r"\b(npx\s+)?(jest|vitest|mocha|eslint|tsc|prettier\s+--check|biome)\b"),
+    re.compile(r"\b(go|cargo|dotnet|mvn|gradle|make|just|bazel)\s+(test|nextest|check|clippy|vet|build|lint)\b"),
+    re.compile(r"\b(ruff|mypy|pyright|flake8|black\s+--check|shellcheck|golangci-lint)\b"),
+    re.compile(r"\b(Invoke-Pester)\b", re.IGNORECASE),
+    re.compile(r"\bnode\s+--test\b"),
+    re.compile(r"\bcurl\b.*\b(localhost|127\.0\.0\.1)\b"),
+)
+VERIFICATION_PATTERNS = VERIFICATION_COMMAND_PATTERNS
 FAILURE_COUNT_PATTERN = re.compile(r"\b([1-9]\d*) (failed|errors?|failures?)\b", re.IGNORECASE)
 FAILURE_MARKERS = re.compile(
     r"(^FAILED\b|Traceback \(most recent call last\)|^E\s{2,}|^ERROR\b|npm ERR!|error TS\d+|\berror\[E\d+\]|"
@@ -68,12 +75,12 @@ def _hash(kind: str, value: str) -> str:
 def _command_text(tool_input: Any) -> str:
     if not isinstance(tool_input, dict):
         return ""
-    command = tool_input.get("command", tool_input.get("cmd"))
+    command = tool_input.get("command", tool_input.get("cmd", tool_input.get("CommandLine")))
     if isinstance(command, list):
         command = " ".join(str(part) for part in command)
     if not isinstance(command, str):
         return ""
-    command = re.sub(r"^\s*cd\s+\S+\s*(&&|;)\s*", "", command)
+    command = re.sub(r"^\s*(?:cd|Set-Location)\s+\S+\s*(&&|;)\s*", "", command, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", command).strip()
 
 

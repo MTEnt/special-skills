@@ -3,7 +3,7 @@ name: graph-engineering
 description: Select, design, compile, audit, diagnose, optimize, or evolve executable AI workflow and agent graphs. Use for explicit prompt/workflow topology, typed state, runtime and recovery semantics, coordination, protected actions, trace analysis, or controlled graph changes; not for knowledge graphs, graph databases, GraphRAG, graph ML prompting, or model-internal reasoning diagrams.
 license: MIT
 metadata:
-  version: "2.1.0"
+  version: "2.1.1"
   author: MTEnt
 ---
 

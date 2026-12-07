@@ -108,6 +108,18 @@ def check_hooks(plugin_dir: Path, report: Report) -> None:
         for script in PLUGIN_ROOT_PATTERN.findall(lint.read_text(hooks_file)):
             if not (plugin_dir / script).is_file():
                 report.error(hooks_file, f"hook script does not exist: {script}")
+        for event_entries in data["hooks"].values():
+            if not isinstance(event_entries, list):
+                continue
+            for group in event_entries:
+                hook_list = group.get("hooks", []) if isinstance(group, dict) else []
+                for item in hook_list:
+                    if not isinstance(item, dict):
+                        continue
+                    for key in ("command", "commandWindows"):
+                        cmd = item.get(key)
+                        if isinstance(cmd, str) and lint.has_unquoted_var_path(cmd):
+                            report.error(hooks_file, f"unquoted ${{CLAUDE_PLUGIN_ROOT}} or ${{CLAUDE_SKILL_DIR}} path in {key}")
 
 
 def check_plugin(plugin_dir: Path, report: Report, seen_names: dict[str, Path]) -> list[dict[str, Any]]:
@@ -189,6 +201,22 @@ def check_contract_blocks(root: Path, blocks: dict[str, str], report: Report) ->
             report.warn(root / "contracts", f"contract {name!r} is not embedded by any package")
 
 
+def check_contract_schemas(root: Path, report: Report) -> None:
+    contracts_dir = root / "contracts"
+    if not contracts_dir.is_dir():
+        return
+    plugins_dir = root / "plugins"
+    for schema_path in sorted(contracts_dir.glob("*.schema.json")):
+        canonical = lint.read_text(schema_path).replace("\r\n", "\n")
+        copies = sorted(p for p in plugins_dir.rglob(schema_path.name) if p.is_file()) if plugins_dir.is_dir() else []
+        if not copies:
+            report.warn(contracts_dir, f"contract schema {schema_path.name!r} is not vendored by any package")
+            continue
+        for copy_path in copies:
+            if lint.read_text(copy_path).replace("\r\n", "\n") != canonical:
+                report.error(copy_path, f"vendored schema {schema_path.name!r} differs from contracts/{schema_path.name}")
+
+
 def tracked_files(root: Path) -> list[Path] | None:
     """Return git-tracked and staged paths, or None when git is unavailable."""
     import subprocess
@@ -237,14 +265,18 @@ def validate(root: Path, *, overlap_threshold: float = 0.35, strict_overlap: boo
                 (report.error if strict_overlap else report.warn)(plugin_dir, message)
     check_marketplaces(root, plugin_dirs, report)
     check_contract_blocks(root, canonical_blocks(root, report), report)
+    check_contract_schemas(root, report)
     check_forbidden(root, report)
-    for path in list(lint.iter_markdown(root / "contracts")) + [root / "README.md"]:
+    root_docs = [root / name for name in ("README.md", "SECURITY.md", "AGENTS.md")]
+    for path in list(lint.iter_markdown(root / "contracts")) + root_docs:
         if path.is_file():
             lint.check_links(path, report)
+            lint.check_markdown_security(path, report)
     for plugin_dir in plugin_dirs:
         for path in lint.iter_markdown(plugin_dir):
             if "skills" not in path.relative_to(plugin_dir).parts:
                 lint.check_links(path, report)
+                lint.check_markdown_security(path, report)
     return report
 
 

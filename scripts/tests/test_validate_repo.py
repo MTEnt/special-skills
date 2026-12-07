@@ -83,10 +83,26 @@ class ValidateRepoTests(unittest.TestCase):
         skill.write_text(skill.read_text(encoding="utf-8").replace("Stop after three.", "Stop after four."), encoding="utf-8")
         self.assertTrue(any("differs from contracts/loop-limit.md" in e for e in self.errors()))
 
+    def test_drifted_contract_schema_is_reported(self) -> None:
+        canonical = self.root / "contracts" / "task-contract.schema.json"
+        vendored = self.root / "plugins" / "alpha" / "skills" / "alpha" / "references" / "task-contract.schema.json"
+        write_json(canonical, {"type": "object", "required": ["outcome"]})
+        write_json(vendored, {"type": "object", "required": ["outcome"]})
+        self.assertEqual(self.errors(), [])
+        write_json(vendored, {"type": "object", "required": []})
+        self.assertTrue(any("differs from contracts/task-contract.schema.json" in e for e in self.errors()))
+
     def test_hook_script_must_exist(self) -> None:
         hooks = self.root / "plugins" / "alpha" / "hooks" / "hooks.json"
         write_json(hooks, {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/missing.py\""}]}]}})
         self.assertTrue(any("hook script does not exist: hooks/missing.py" in e for e in self.errors()))
+
+    def test_unquoted_hook_variable_path_is_rejected(self) -> None:
+        plugin = self.root / "plugins" / "alpha"
+        (plugin / "hooks").mkdir(parents=True, exist_ok=True)
+        (plugin / "hooks" / "ok.py").write_text("print(1)\n", encoding="utf-8")
+        write_json(plugin / "hooks" / "hooks.json", {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python ${CLAUDE_PLUGIN_ROOT}/hooks/ok.py"}]}]}})
+        self.assertTrue(any("unquoted" in e for e in self.errors()))
 
     def test_default_hooks_are_discovered_without_manifest_entry(self) -> None:
         write_json(self.root / "plugins/alpha/hooks/hooks.json", {"hooks": {}})
@@ -127,6 +143,19 @@ class ValidateRepoTests(unittest.TestCase):
     def test_real_repository_validates(self) -> None:
         report = VALIDATE.validate(REPO)
         self.assertEqual(report.errors, [], "\n".join(report.errors))
+
+    def test_hook_command_classifiers_stay_synchronized(self) -> None:
+        gate_spec = importlib.util.spec_from_file_location("verification_gate", REPO / "plugins" / "cleancoding" / "hooks" / "verification_gate.py")
+        loop_spec = importlib.util.spec_from_file_location("loop_limit", REPO / "plugins" / "anti-loop" / "hooks" / "loop_limit.py")
+        assert gate_spec and gate_spec.loader and loop_spec and loop_spec.loader
+        gate = importlib.util.module_from_spec(gate_spec)
+        loop = importlib.util.module_from_spec(loop_spec)
+        gate_spec.loader.exec_module(gate)
+        loop_spec.loader.exec_module(loop)
+        self.assertEqual(gate.MUTATING_TOOLS, loop.MUTATING_TOOLS)
+        self.assertEqual(gate.SHELL_TOOL_HINTS, loop.SHELL_TOOL_HINTS)
+        self.assertEqual([(p.pattern, p.flags) for p in gate.MUTATING_COMMAND_PATTERNS], [(p.pattern, p.flags) for p in loop.MUTATING_COMMAND_PATTERNS])
+        self.assertEqual([(p.pattern, p.flags) for p in gate.VERIFICATION_COMMAND_PATTERNS], [(p.pattern, p.flags) for p in loop.VERIFICATION_COMMAND_PATTERNS])
 
 
 if __name__ == "__main__":

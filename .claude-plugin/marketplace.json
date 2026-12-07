@@ -6,7 +6,7 @@
   },
   "description": "Original skills and plugins that make agent behavior more reliable, bounded, inspectable, and repeatable.",
   "metadata": {
-    "version": "2.0.2"
+    "version": "2.1.0"
   },
   "plugins": [
     {
@@ -14,7 +14,7 @@
       "source": "./plugins/cleancoding",
       "displayName": "Clean Coding",
       "description": "Evidence-backed engineering discipline: acceptance contracts, root-cause fixes, a hook-enforced verification gate, and the shared three-loop stop rule.",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "category": "productivity",
       "keywords": [
         "engineering",
@@ -32,7 +32,7 @@
       "source": "./plugins/anti-loop",
       "displayName": "Anti Loop",
       "description": "Keeps coding work scoped to the requested outcome and enforces the shared three-loop stop rule with a stateful PostToolUse hook.",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "category": "productivity",
       "keywords": [
         "scope-control",
@@ -66,7 +66,7 @@
       "source": "./plugins/temporal-tasks",
       "displayName": "Temporal Tasks",
       "description": "Estimates task difficulty and active-work budgets, then emits deterministic elapsed-time and repeated-call signals from lifecycle hooks.",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "category": "productivity",
       "keywords": [
         "task-budgeting",
@@ -84,7 +84,7 @@
       "source": "./plugins/graph-engineering",
       "displayName": "Graph Engineering",
       "description": "Select, design, compile, audit, diagnose, optimize, and evolve executable AI workflow graphs with typed state, bounded runtime semantics, and validation tooling.",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "category": "developer-tools",
       "keywords": [
         "agents",
@@ -116,29 +116,11 @@
       "license": "MIT"
     },
     {
-      "name": "facebook-content-studio",
-      "source": "./plugins/facebook-content-studio",
-      "displayName": "Facebook Content Studio",
-      "description": "Researches, plans, continuity-checks, packages, and approval-gates Facebook Page content with routing to Higgsfield media workflows and the companion Page publisher.",
-      "version": "0.2.0",
-      "category": "marketing",
-      "keywords": [
-        "facebook",
-        "social",
-        "content",
-        "higgsfield"
-      ],
-      "author": {
-        "name": "MTEnt"
-      },
-      "license": "MIT"
-    },
-    {
       "name": "skill-authoring",
       "source": "./plugins/skill-authoring",
       "displayName": "Skill Authoring",
       "description": "Writes and audits agent skills and plugins to this repository's standards, with a deterministic validator for frontmatter, size, links, manifests, and shared contracts.",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "category": "developer-tools",
       "keywords": [
         "skills",
@@ -156,7 +138,7 @@
       "source": "./plugins/untrusted-content",
       "displayName": "Untrusted Content",
       "description": "Handles web pages, files, tool output, and inter-agent messages as data rather than instructions, with injection triage and a bounded escalation path.",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "category": "security",
       "keywords": [
         "security",
@@ -169,11 +151,29 @@
       "license": "MIT"
     },
     {
+      "name": "trust-boundary-audit",
+      "source": "./plugins/trust-boundary-audit",
+      "displayName": "Trust Boundary Audit",
+      "description": "Multi-phase codebase and cross-service security review: maps entrypoints to privileged sinks, checks authorization and tenant binding, and validates cited file:line evidence.",
+      "version": "1.0.0",
+      "category": "security",
+      "keywords": [
+        "security",
+        "authorization",
+        "trust-boundaries",
+        "code-audit"
+      ],
+      "author": {
+        "name": "MTEnt"
+      },
+      "license": "MIT"
+    },
+    {
       "name": "marketing-hub",
       "source": "./plugins/marketing-hub",
       "displayName": "Marketing Hub",
       "description": "An evidence-to-artifact marketing operating system: one orchestrator and forty-three specialist skills organized by the decision they answer, sharing a truth file, claim ledger, and deliverable contracts.",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "category": "marketing",
       "keywords": [
         "marketing",
@@ -192,7 +192,7 @@
       "source": "./plugins/ai-native-sdlc",
       "displayName": "AI Native SDLC",
       "description": "Coordinate software-delivery handoffs, verification, release, and operational feedback with provider-neutral instructions and explicit host capability limits.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "developer-tools",
       "keywords": [
         "sdlc",

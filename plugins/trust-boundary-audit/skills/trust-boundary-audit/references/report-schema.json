@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MTEnt/special-skills/plugins/trust-boundary-audit/skills/trust-boundary-audit/references/report-schema.json",
+  "title": "TrustBoundaryAudit",
+  "description": "Structured output contract for a multi-phase codebase trust-boundary security audit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "scope", "entrypoints", "findings", "unknowns"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "scope": {"type": "string", "minLength": 1},
+    "entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "name", "location", "auth_mechanism"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["http_route", "webhook", "rpc", "queue_consumer", "mcp_tool", "cli"]},
+          "name": {"type": "string", "minLength": 1},
+          "location": {"type": "string", "pattern": "^.+:[1-9][0-9]*$"},
+          "auth_mechanism": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "category",
+          "severity",
+          "verdict",
+          "entrypoint",
+          "sink",
+          "evidence_locations",
+          "preconditions",
+          "remediation"
+        ],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "title": {"type": "string", "minLength": 1},
+          "category": {
+            "type": "string",
+            "enum": [
+              "broken_authorization",
+              "tenant_isolation",
+              "command_injection",
+              "sql_injection",
+              "path_traversal",
+              "ssrf",
+              "webhook_forgery",
+              "secret_exposure",
+              "unsafe_deserialization"
+            ]
+          },
+          "severity": {"type": "string", "enum": ["critical", "high", "medium", "low", "info"]},
+          "verdict": {"type": "string", "enum": ["verified", "blocked_hypothesis", "defended"]},
+          "entrypoint": {"type": "string", "minLength": 1},
+          "sink": {"type": "string", "minLength": 1},
+          "evidence_locations": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "pattern": "^.+:[1-9][0-9]*$"}
+          },
+          "preconditions": {"type": "string", "minLength": 1},
+          "remediation": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "unknowns": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

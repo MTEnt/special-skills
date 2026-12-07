@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1 - 2026-12-07
+
+- Refresh `references/framework-mappings.md` for December 2026: add compile mappings for Google Antigravity `run_workflow` (Python orchestration runtime) and MCP Tasks plus Elicitation approval boundaries, and update the retired OpenAI Agent Builder status.
+
 ## 2.1.0 - 2026-09-05
 
 - Moved to the plugin layout (`skills/graph-engineering/`) and listed in both marketplaces.
