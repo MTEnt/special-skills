@@ -1,0 +1,7 @@
+interface:
+  display_name: "Trust Boundary Audit"
+  short_description: "Audit cross-service authz, tenant isolation, and dangerous sinks"
+  default_prompt: "Use $trust-boundary-audit to map entrypoints to privileged sinks, verify authorization and tenant binding, and report findings with validated file:line evidence."
+
+policy:
+  allow_implicit_invocation: true

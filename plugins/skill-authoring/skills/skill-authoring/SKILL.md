@@ -3,7 +3,7 @@ name: skill-authoring
 description: Write, restructure, or audit an agent skill or plugin so it is concise, correctly triggered, self-contained, versioned, and installable on Claude Code and Codex. Use when creating a SKILL.md, tightening a skill description, splitting an oversized skill into references, adding hooks or evals to a plugin, packaging a marketplace, or checking why a skill misroutes or fails validation.
 license: MIT
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   author: MTEnt
 ---
 

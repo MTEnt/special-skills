@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 - 2026-12-07
+
+- Vendor `task-contract.schema.json` inside `skills/anti-loop/references/`, synchronize verification and mutation classifiers with `cleancoding`, and detect Windows PowerShell file-mutating cmdlets and `Invoke-Pester` runs.
+
 ## 0.3.3 - 2026-10-23
 
 - Remove the redundant Claude hook manifest reference; keep automatic hooks/hooks.json discovery.

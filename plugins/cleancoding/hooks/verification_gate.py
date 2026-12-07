@@ -28,6 +28,7 @@ MUTATING_COMMAND_PATTERNS = (
     re.compile(r"(^|[^<>])>{1,2}\s*[^&|\s]"),          # output redirection into a file
     re.compile(r"\bsed\s+(-[a-zA-Z]*i|--in-place)\b"),
     re.compile(r"\b(mv|cp|rm|rmdir|mkdir|touch|tee|ln|chmod|chown|patch)\b"),
+    re.compile(r"\b(Set-Content|Add-Content|Out-File|Clear-Content|Remove-Item|Move-Item|Copy-Item|New-Item|Rename-Item)\b", re.IGNORECASE),
     re.compile(r"\bgit\s+(commit|merge|rebase|checkout|switch|reset|revert|cherry-pick|apply|stash|mv|rm|push)\b"),
     re.compile(r"\b(npm|pnpm|yarn|pip|pip3|uv|poetry|cargo|go)\s+(install|add|remove|uninstall|update|upgrade)\b"),
 )
@@ -36,8 +37,9 @@ VERIFICATION_COMMAND_PATTERNS = (
     re.compile(r"\bpython3?\s+(-m\s+\S+\s+)?\S*(test|check|validate|verify|lint)\S*"),
     re.compile(r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|verify|lint|check|typecheck|build)\b"),
     re.compile(r"\b(npx\s+)?(jest|vitest|mocha|eslint|tsc|prettier\s+--check|biome)\b"),
-    re.compile(r"\b(go|cargo|dotnet|mvn|gradle|make|just|bazel)\s+(test|check|clippy|vet|build|lint)\b"),
+    re.compile(r"\b(go|cargo|dotnet|mvn|gradle|make|just|bazel)\s+(test|nextest|check|clippy|vet|build|lint)\b"),
     re.compile(r"\b(ruff|mypy|pyright|flake8|black\s+--check|shellcheck|golangci-lint)\b"),
+    re.compile(r"\b(Invoke-Pester)\b", re.IGNORECASE),
     re.compile(r"\bnode\s+--test\b"),
     re.compile(r"\bcurl\b.*\b(localhost|127\.0\.0\.1)\b"),
 )
@@ -48,6 +50,11 @@ SESSION_CONTEXT = (
     "checks after the last change, and end mutating work with the RECEIPT block (Outcome, "
     "Changed, Verified, Unverified, Open). The Stop hook returns the turn once when files "
     "changed but no receipt was written."
+)
+PREFLIGHT_CONTEXT = (
+    "Clean-coding pre-edit check: no baseline verification or reproduction command has run "
+    "yet in this session. Confirm your task contract (outcome, acceptance checks, stop "
+    "condition) and reproduce defects or run baseline tests on refactors before expanding edits."
 )
 
 
@@ -93,7 +100,7 @@ def _cleanup_expired(directory: Path, now: float) -> None:
 def _command_text(tool_input: Any) -> str:
     if not isinstance(tool_input, dict):
         return ""
-    command = tool_input.get("command", tool_input.get("cmd"))
+    command = tool_input.get("command", tool_input.get("cmd", tool_input.get("CommandLine")))
     if isinstance(command, list):
         return " ".join(str(part) for part in command)
     return command if isinstance(command, str) else ""
@@ -124,6 +131,7 @@ def handle_event(
     *,
     now: float | None = None,
     state_dir: str | os.PathLike[str] | None = None,
+    strict_preflight: bool | None = None,
 ) -> dict[str, Any] | None:
     """Handle one lifecycle event; return hook JSON output or None."""
     if not isinstance(event, dict):
@@ -136,7 +144,29 @@ def handle_event(
     if not isinstance(session_id, str) or not session_id:
         return None
     path = _state_path(session_id, state_dir)
+    strict = (os.environ.get("CLEANCODING_STRICT_PREFLIGHT") == "1") if strict_preflight is None else strict_preflight
     try:
+        if event_name == "PreToolUse":
+            tool_name = event.get("tool_name")
+            if not isinstance(tool_name, str) or classify_tool(tool_name, event.get("tool_input")) != "mutation":
+                return None
+            state = _load_state(path)
+            if state.get("verification_at") or state.get("mutation_at") or state.get("preflight_at"):
+                return None
+            if strict:
+                return {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "deny",
+                        "permissionDecisionReason": (
+                            "Clean-coding strict preflight: run a baseline test, failure reproduction, "
+                            "or scripts/validate_task_contract.py before the first file mutation."
+                        ),
+                    }
+                }
+            state["preflight_at"] = timestamp
+            _save_state(path, state, timestamp)
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": PREFLIGHT_CONTEXT}}
         if event_name == "PostToolUse":
             tool_name = event.get("tool_name")
             if not isinstance(tool_name, str):

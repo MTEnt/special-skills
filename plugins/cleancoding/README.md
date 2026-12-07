@@ -7,8 +7,9 @@ Evidence-backed engineering discipline for coding agents: task contracts before 
 | Path | Purpose |
 | --- | --- |
 | `skills/cleancoding/SKILL.md` | Operating contract, workflow selection, the embedded stop rule and receipt. Under 10 KB by design. |
-| `skills/cleancoding/references/` | Root-cause workflow, contracts and boundaries, tests and docs, design principles, performance and rollout, completion gate. Loaded only when the task's risk calls for them. |
-| `hooks/verification_gate.py` | Tracks file mutations and verification commands per session; returns the turn once when a final response changed files without a `RECEIPT`. |
+| `skills/cleancoding/references/` | Root-cause workflow, contracts and boundaries, tests and docs, design principles, performance and rollout, completion gate, and the vendored `task-contract.schema.json`. Loaded only when the task's risk calls for them. |
+| `skills/cleancoding/scripts/validate_task_contract.py` | Standard-library CLI validator for `TaskContract` JSON objects, with `--require-baseline` for defect, incident, and refactor work. |
+| `hooks/verification_gate.py` | Advises once on `PreToolUse` before the first unverified file edit (or blocks when `CLEANCODING_STRICT_PREFLIGHT=1`), tracks mutations and verification commands per session, and returns the turn once on `Stop` when files changed without a `RECEIPT`. |
 | `evals/` | Scenario suite with real fixture repositories and deterministic grading. |
 | `tests/` | Hook, grading, and package tests. |
 
@@ -32,7 +33,8 @@ Standalone: copy `skills/cleancoding/` into your runtime's skills directory. The
 
 ## What the hook does and does not do
 
-- Runs on `PostToolUse`, `Stop`, `SessionStart`, and `SessionEnd`.
+- Runs on `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`, and `SessionEnd`.
+- Emits a single advisory reminder on the first mutating file edit when no baseline test or validation command has run yet; set `CLEANCODING_STRICT_PREFLIGHT=1` to deny unverified first edits until a baseline check runs.
 - Stores only timestamps under the OS temporary directory, keyed by a hashed session id, and deletes them at `SessionEnd`. Override the location with `CLEANCODING_STATE_DIR`.
 - Blocks a stop at most once per response and never blocks when the last message already contains a `RECEIPT` or `LOOP LIMIT REACHED`.
 - Never runs commands, reads transcripts, or inspects source files. It classifies tool names and shell command text only.

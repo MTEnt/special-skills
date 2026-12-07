@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 - 2026-12-07
+
+- Add `skills/cleancoding/scripts/validate_task_contract.py` and vendor `task-contract.schema.json` inside `references/` for standalone `npx skills add` installs.
+- Add a one-time `PreToolUse` pre-edit readiness reminder (and opt-in `CLEANCODING_STRICT_PREFLIGHT=1` blocking mode), Windows PowerShell cmdlet and `Invoke-Pester` classification, and `--baseline` plus `--with-plugin` arms in `evals/run_behavior_suite.py`.
+
 ## 1.0.3 - 2026-10-23
 
 - Remove the redundant Claude hook manifest reference; keep automatic hooks/hooks.json discovery.

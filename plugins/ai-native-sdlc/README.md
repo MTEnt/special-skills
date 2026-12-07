@@ -46,11 +46,10 @@ From the repository root:
 ```text
 python scripts/validate_repo.py --strict-overlap
 python plugins/skill-authoring/skills/skill-authoring/scripts/skill_lint.py plugins/ai-native-sdlc/skills/ai-native-sdlc
+cd plugins/ai-native-sdlc && python -m unittest discover -s tests -v
 ```
 
-The supplied [behavior scenarios](evals/scenarios.json) describe acceptance checks
-for disposable evaluations. They are not recorded passing results. Static lint
-checks packaging and instructions, not model behavior or runtime enforcement.
+The supplied [behavior scenarios](evals/scenarios.json) ship runnable fixture repositories and a deterministic grader (`evals/run_behavior_suite.py`) supporting `--grade-only`, `--baseline`, and `--with-plugin` arms.
 
 ## Provenance
 

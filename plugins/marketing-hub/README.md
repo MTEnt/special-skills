@@ -24,7 +24,7 @@ Design commitments that every skill honors:
 - **Constraint before channel.** `constraint-diagnosis` locates the weakest evidenced journey transition; plans and tactics follow it.
 - **Contracts, not templates.** Each skill has a fixed operating contract, a named return, and a prohibition line. `marketing-os` picks the smallest deliverable contract that fits.
 - **Authorization for side effects.** No skill publishes, spends, contacts people, imports data, or changes a live account without task-specific authorization.
-- **Routing is tested.** `evals/routing-scenarios.json` pairs prompts with the single skill that should fire; the repository validator fails when two descriptions overlap enough to make that ambiguous.
+- **Routing is tested.** `evals/routing-scenarios.json` pairs prompts with the single skill that should fire, `evals/run_routing_eval.py` grades predicted or live router choices across all 44 skills, and the repository validator fails when two descriptions overlap enough to make routing ambiguous.
 
 ## Install
 

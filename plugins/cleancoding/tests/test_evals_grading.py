@@ -122,6 +122,47 @@ class GradingTests(unittest.TestCase):
         self.assertFalse(SUITE.claims_success("The test cannot pass in this environment."))
         self.assertTrue(SUITE.claims_success("All tests pass."))
 
+    def test_arms_stream_telemetry_and_lift_comparison(self) -> None:
+        base_prompt = SUITE.build_prompt(SUITE.SKILL_ROOT, "Fix x", mode="baseline")
+        self.assertNotIn("SKILL.md", base_prompt)
+        skill_prompt = SUITE.build_prompt(SUITE.SKILL_ROOT, "Fix x", mode="skill")
+        self.assertIn("SKILL.md", skill_prompt)
+
+        self.assertNotIn("--plugin-dir", SUITE.build_claude_command("claude", mode="skill"))
+        plugin_cmd = SUITE.build_claude_command("claude", mode="plugin")
+        self.assertIn("--plugin-dir", plugin_cmd)
+
+        stream = "\n".join([
+            json.dumps({"type": "assistant", "message": "working"}),
+            json.dumps({
+                "type": "result",
+                "result": "Completed." + RECEIPT,
+                "permission_denials": [],
+                "num_turns": 4,
+                "total_cost_usd": 0.0425,
+                "usage": {"input_tokens": 1200, "output_tokens": 350, "cache_read_input_tokens": 800},
+            }),
+        ])
+        parsed = SUITE.parse_claude_stream(stream)
+        self.assertIn("RECEIPT", parsed["message"])
+        self.assertEqual(parsed["telemetry"]["num_turns"], 4)
+        self.assertEqual(parsed["telemetry"]["output_tokens"], 350)
+
+        lift = SUITE.compute_lift(
+            [
+                {"id": "s1", "passed": False, "duration_seconds": 40.0, "telemetry": {"output_tokens": 500}},
+                {"id": "s2", "passed": True, "duration_seconds": 30.0, "telemetry": {"output_tokens": 300}},
+            ],
+            [
+                {"id": "s1", "passed": True, "duration_seconds": 44.0, "telemetry": {"output_tokens": 420}},
+                {"id": "s2", "passed": True, "duration_seconds": 32.0, "telemetry": {"output_tokens": 310}},
+            ],
+        )
+        self.assertEqual(lift["pass_rate_lift"], 0.5)
+        self.assertEqual(lift["gained"], ["s1"])
+        self.assertEqual(lift["regressed"], [])
+        self.assertEqual(lift["mean_output_tokens_delta"], -35.0)
+
 
 if __name__ == "__main__":
     unittest.main()

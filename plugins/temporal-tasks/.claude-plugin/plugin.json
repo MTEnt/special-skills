@@ -1,7 +1,7 @@
 {
   "name": "temporal-tasks",
   "displayName": "Temporal Tasks",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Estimates task difficulty and active-work budgets, then emits deterministic elapsed-time and repeated-call signals from lifecycle hooks.",
   "author": {
     "name": "MTEnt",

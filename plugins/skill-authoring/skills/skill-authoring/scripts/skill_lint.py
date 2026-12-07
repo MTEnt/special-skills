@@ -3,10 +3,12 @@
 specification and this repository's conventions.
 
 Checks per skill: frontmatter parses; name matches the directory and the spec pattern;
-description length; metadata.version present and semantic; no top-level version key;
-SKILL.md under the size budget; every relative markdown link resolves; agents/openai.yaml
-exists. With --siblings, also reports description pairs whose distinctive vocabulary
-overlaps enough to confuse a router.
+description length; optional compatibility, license, and allowed-tools fields conform to
+the Agent Skills specification; metadata.version present and semantic; no top-level
+version key; SKILL.md under the size budget; every relative markdown link resolves; no
+unsafe link schemes, invisible or bidirectional Unicode, or suspicious HTML-comment
+instructions; agents/openai.yaml exists. With --siblings, also reports description pairs
+whose distinctive vocabulary overlaps enough to confuse a router.
 
 Usage:
     python skill_lint.py path/to/skill
@@ -27,10 +29,31 @@ import yaml
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SEMVER_PATTERN = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
 LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+FENCED_BLOCK_PATTERN = re.compile(r"^(?:`{3,}|~{3,})[^\n]*\n.*?\n(?:`{3,}|~{3,})[ \t]*$", re.MULTILINE | re.DOTALL)
+HTML_COMMENT_PATTERN = re.compile(r"<!--(.*?)-->", re.DOTALL)
+SAFE_COMMENT_PATTERN = re.compile(r"^\s*(?:contract:[a-z0-9-]+:(?:start|end)|slide)\s*$")
+SUSPICIOUS_COMMENT_PATTERN = re.compile(
+    r"\b(ignore\s+(?:all\s+|any\s+)?(?:previous|prior)|disregard|system\s+prompt|you\s+are\s+now|"
+    r"do\s+not\s+tell|exfiltrat|curl\s+|wget\s+|invoke-webrequest|authorization:|api[_-]?key|"
+    r"eval\s*\(|base64)\b|(?:~/\.ssh|\.env\b)",
+    re.IGNORECASE,
+)
+INVISIBLE_UNICODE_PATTERN = re.compile(
+    r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\U000e0000-\U000e007f]"
+)
+ALLOWED_TOOLS_SHELL_META = re.compile(r"[;|&`\r\n]|\$\(")
+VAR_EXPANSION_NAMES = (
+    "${CLAUDE_PLUGIN_ROOT}",
+    "${PLUGIN_ROOT}",
+    "${CLAUDE_SKILL_DIR}",
+    "${SKILL_DIR}",
+)
+UNSAFE_LINK_SCHEMES = ("javascript:", "vbscript:", "data:", "file:")
 MAX_SKILL_LINES = 500
 MAX_SKILL_BYTES = 16000
 WARN_SKILL_BYTES = 10000
 MAX_DESCRIPTION = 1024
+MAX_COMPATIBILITY = 500
 MAX_NAME = 64
 SKIP_DIRS = {"__pycache__", "node_modules", ".git", ".eval-output"}
 STOPWORDS = {
@@ -59,6 +82,26 @@ def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def has_unquoted_var_path(text: str) -> bool:
+    """Return True when a plugin or skill directory variable appears outside double quotes."""
+    in_double = False
+    escaped = False
+    for index, char in enumerate(text):
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\":
+            escaped = True
+            continue
+        if char == '"':
+            in_double = not in_double
+            continue
+        if char == "$" and any(text.startswith(var, index) for var in VAR_EXPANSION_NAMES):
+            if not in_double:
+                return True
+    return False
+
+
 def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
     """Parse frontmatter with a safe, standards-compliant YAML loader."""
     normalized = text.replace("\r\n", "\n")
@@ -85,14 +128,61 @@ def iter_markdown(root: Path) -> Iterable[Path]:
         yield path
 
 
+def strip_fenced_blocks(text: str) -> str:
+    return FENCED_BLOCK_PATTERN.sub("", text.replace("\r\n", "\n"))
+
+
 def check_links(path: Path, report: Report) -> None:
-    for match in LINK_PATTERN.finditer(read_text(path)):
+    prose = strip_fenced_blocks(read_text(path))
+    for match in LINK_PATTERN.finditer(prose):
         target = match.group(1)
-        if target.startswith(("http://", "https://", "mailto:", "#")):
+        lowered = target.lower()
+        if lowered.startswith(UNSAFE_LINK_SCHEMES):
+            report.error(path, f"unsafe link scheme: {target}")
+            continue
+        if lowered.startswith(("http://", "https://", "mailto:", "#")):
             continue
         clean = target.split("#", 1)[0]
         if clean and not (path.parent / clean).resolve().exists():
             report.error(path, f"broken link: {target}")
+
+
+def check_markdown_security(path: Path, report: Report) -> None:
+    """Reject hidden Unicode characters and suspicious HTML-comment instructions."""
+    raw = read_text(path)
+    unicode_match = INVISIBLE_UNICODE_PATTERN.search(raw)
+    if unicode_match:
+        codepoint = ord(unicode_match.group(0))
+        report.error(path, f"invisible or bidirectional Unicode character U+{codepoint:04X}")
+    prose = strip_fenced_blocks(raw)
+    for match in HTML_COMMENT_PATTERN.finditer(prose):
+        comment = match.group(1)
+        if SAFE_COMMENT_PATTERN.match(comment):
+            continue
+        if SUSPICIOUS_COMMENT_PATTERN.search(comment):
+            report.error(path, "HTML comment contains suspicious instruction or payload")
+
+
+def _check_optional_frontmatter(skill_md: Path, meta: dict[str, Any], report: Report) -> None:
+    if "license" in meta:
+        license_val = meta.get("license")
+        if not isinstance(license_val, str) or not license_val.strip():
+            report.error(skill_md, "frontmatter license must be a non-empty string")
+    if "compatibility" in meta:
+        compat = meta.get("compatibility")
+        if not isinstance(compat, str) or not compat.strip():
+            report.error(skill_md, "frontmatter compatibility must be a non-empty string")
+        elif len(compat) > MAX_COMPATIBILITY:
+            report.error(skill_md, f"compatibility is {len(compat)} characters; limit is {MAX_COMPATIBILITY}")
+    if "allowed-tools" in meta:
+        allowed = meta.get("allowed-tools")
+        if not isinstance(allowed, str) or not allowed.strip():
+            report.error(skill_md, "frontmatter allowed-tools must be a space-separated string")
+        else:
+            if ALLOWED_TOOLS_SHELL_META.search(allowed):
+                report.error(skill_md, "frontmatter allowed-tools contains shell metacharacters")
+            if has_unquoted_var_path(allowed):
+                report.error(skill_md, "unquoted ${CLAUDE_SKILL_DIR} or ${CLAUDE_PLUGIN_ROOT} path in allowed-tools")
 
 
 def check_skill(skill_dir: Path, report: Report, seen_names: dict[str, Path] | None = None) -> dict[str, Any] | None:
@@ -123,6 +213,7 @@ def check_skill(skill_dir: Path, report: Report, seen_names: dict[str, Path] | N
         report.error(skill_md, "frontmatter is missing description")
     elif len(description) > MAX_DESCRIPTION:
         report.error(skill_md, f"description is {len(description)} characters; limit is {MAX_DESCRIPTION}")
+    _check_optional_frontmatter(skill_md, meta, report)
     metadata = meta.get("metadata")
     version = metadata.get("version") if isinstance(metadata, dict) else None
     if not version:
@@ -143,6 +234,7 @@ def check_skill(skill_dir: Path, report: Report, seen_names: dict[str, Path] | N
         report.error(skill_dir, "missing agents/openai.yaml for Codex metadata")
     for path in iter_markdown(skill_dir):
         check_links(path, report)
+        check_markdown_security(path, report)
     return {"name": name, "description": description, "version": str(version or ""), "path": skill_md}
 
 

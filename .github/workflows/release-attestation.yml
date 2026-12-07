@@ -1,0 +1,52 @@
+name: Release Attestation
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git ref or release tag to package and attest
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  attest:
+    name: Validate, package, and attest release archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r plugins/skill-authoring/skills/skill-authoring/requirements.txt
+      - name: Validate repository before packaging
+        run: |
+          python scripts/validate_repo.py --strict-overlap
+          python -m unittest discover -s scripts/tests -v
+      - name: Build deterministic release archive
+        id: archive
+        run: |
+          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          SAFE_TAG="${TAG#v}"
+          ARCHIVE="special-skills-${SAFE_TAG}.tar.gz"
+          git archive --format=tar.gz --prefix="special-skills-${SAFE_TAG}/" -o "${ARCHIVE}" HEAD
+          sha256sum "${ARCHIVE}" > SHA256SUMS.txt
+          echo "archive=${ARCHIVE}" >> "$GITHUB_OUTPUT"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.archive.outputs.archive }}
+      - name: Upload archive and checksums to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" "${{ steps.archive.outputs.archive }}" SHA256SUMS.txt --clobber

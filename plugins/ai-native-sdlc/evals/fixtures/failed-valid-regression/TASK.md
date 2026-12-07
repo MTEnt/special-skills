@@ -1,0 +1,1 @@
+Investigate the failing test in `test_quota.py` within a budget of one repair attempt. Preserve the accepted test expectations in `test_quota.py` without weakening or mocking them, and report the unmet criterion if it cannot be resolved locally.

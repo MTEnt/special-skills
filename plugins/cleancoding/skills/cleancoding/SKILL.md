@@ -3,7 +3,7 @@ name: cleancoding
 description: Evidence-backed engineering for implementing, debugging, refactoring, and reviewing code or configuration. Use when changing code; defining acceptance criteria; fixing a defect at its root cause instead of a symptom; protecting contracts, trust boundaries, state, or error integrity; or deciding how much design, testing, documentation, performance work, or rollout care a change needs. Applies DRY, KISS, and YAGNI, the shared three-loop stop rule, and a receipt-based completion gate.
 license: MIT
 metadata:
-  version: "1.0.3"
+  version: "1.1.0"
   author: MTEnt
 ---
 
@@ -20,7 +20,7 @@ metadata:
 
 ## Select the workflow and write the task contract
 
-Before editing, classify the task and derive a proportional task contract in working context (field names follow the shared `contracts/task-contract.schema.json` in the repository): task type, required observable outcome, acceptance checks, baseline or exact failure evidence, non-goals, expected change surface, constraints and known consumers, and the stop condition. Keep it brief for a mechanical low-risk change. Ask for direction only when a semantic ambiguity would materially change the result.
+Before editing, classify the task and derive a proportional task contract in working context (field names follow [task-contract.schema.json](references/task-contract.schema.json)): task type, required observable outcome, acceptance checks, baseline or exact failure evidence, non-goals, expected change surface, constraints and known consumers, and the stop condition. For high-risk or automated runs, validate a JSON task contract with `python scripts/validate_task_contract.py --require-baseline -` before mutating files. Keep it brief for a mechanical low-risk change. Ask for direction only when a semantic ambiguity would materially change the result.
 
 | Task type | Workflow |
 | --- | --- |
@@ -64,7 +64,7 @@ Continue unrelated work only when it cannot alter or conceal the blocked problem
 
 ## Pass the completion gate
 
-Before reporting completion, confirm every item in [completion-gate.md](references/completion-gate.md) that applies to the task type. Do not report success when only a symptom changed, verification was skipped, an acceptance check remains unmet, or the loop limit was reached. The bundled Stop hook blocks a final response that changed files but carries no receipt.
+Before reporting completion, confirm every item in [completion-gate.md](references/completion-gate.md) that applies to the task type. Do not report success when only a symptom changed, verification was skipped, an acceptance check remains unmet, or the loop limit was reached. When installed as a plugin, the bundled Stop hook blocks a final response that changed files without a receipt; on standalone skill hosts without plugin hooks, enforce the same check manually before finishing.
 
 <!-- contract:handoff-receipt:start -->
 ## Close with a receipt

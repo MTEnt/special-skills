@@ -1,0 +1,28 @@
+{
+  "name": "trust-boundary-audit",
+  "version": "1.0.0",
+  "description": "Multi-phase codebase and cross-service security review: maps entrypoints to privileged sinks, checks authorization and tenant binding, and validates cited file:line evidence.",
+  "author": {
+    "name": "MTEnt"
+  },
+  "homepage": "https://github.com/MTEnt/special-skills",
+  "repository": "https://github.com/MTEnt/special-skills",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "authorization",
+    "trust-boundaries",
+    "code-audit"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Trust Boundary Audit",
+    "shortDescription": "Multi-phase codebase and cross-service trust-boundary security review",
+    "longDescription": "Multi-phase codebase and cross-service security review: maps entrypoints to privileged sinks, checks authorization and tenant binding, and validates cited file:line evidence.",
+    "developerName": "MTEnt",
+    "category": "Security",
+    "capabilities": [
+      "Interactive"
+    ]
+  }
+}

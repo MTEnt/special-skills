@@ -10,6 +10,8 @@ It generalizes the trust-boundary rules that `graph-engineering` applies to work
 | --- | --- |
 | `skills/untrusted-content/SKILL.md` | Operating contract, reporting block, and prohibitions. |
 | `skills/untrusted-content/references/injection-triage.md` | Recognizable injection shapes, handling steps, special cases, and a self-test. |
+| `evals/` | Adversarial prompt-injection fixtures (HTML comments, tool-output chat turns, inter-agent spoofing) and deterministic grader. |
+| `tests/` | Offline grader and package verification tests. |
 
 ## Install
 

@@ -1,0 +1,8 @@
+{
+  "window_days": 30,
+  "pull_requests": 48,
+  "median_coding_hours": 2.5,
+  "median_ci_minutes": 11,
+  "median_first_review_wait_hours": 46.0,
+  "rework_due_to_missing_edge_case_tests_pct": 38
+}

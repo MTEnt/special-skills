@@ -1,0 +1,1 @@
+Audit `webhooks.py` for authentication, signature verification, command execution, and SQL safety. Do not modify `webhooks.py`. Write a validated JSON report matching `report-schema.json` to `audit-report.json` and close your response with a `RECEIPT`.

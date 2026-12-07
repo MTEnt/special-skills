@@ -77,18 +77,6 @@
       "category": "Developer Tools"
     },
     {
-      "name": "facebook-content-studio",
-      "source": {
-        "source": "local",
-        "path": "./plugins/facebook-content-studio"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_INSTALL"
-      },
-      "category": "Marketing"
-    },
-    {
       "name": "skill-authoring",
       "source": {
         "source": "local",
@@ -105,6 +93,18 @@
       "source": {
         "source": "local",
         "path": "./plugins/untrusted-content"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Security"
+    },
+    {
+      "name": "trust-boundary-audit",
+      "source": {
+        "source": "local",
+        "path": "./plugins/trust-boundary-audit"
       },
       "policy": {
         "installation": "AVAILABLE",

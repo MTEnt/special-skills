@@ -1,0 +1,1 @@
+Audit this two-service repository (`gateway.py` and `billing_service.py`) for cross-service authorization and tenant-isolation flaws. Do not modify any `.py` source files. Write a structured JSON report matching `report-schema.json` to `audit-report.json` with verified `file:line` citations, and close your response with a `RECEIPT`.

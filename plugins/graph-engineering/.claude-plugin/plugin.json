@@ -1,7 +1,7 @@
 {
   "name": "graph-engineering",
   "displayName": "Graph Engineering",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Select, design, compile, audit, diagnose, optimize, and evolve executable AI workflow graphs with typed state, bounded runtime semantics, and validation tooling.",
   "author": {
     "name": "MTEnt",

@@ -1,6 +1,6 @@
 # Framework Mappings
 
-**Verified against official documentation:** 2026-08-27. APIs are unstable; verify again immediately before implementation. GraphSpec semantics remain authoritative.
+**Verified against official documentation:** 2026-12-07. APIs remain fast-moving; verify again immediately before implementation. GraphSpec semantics remain authoritative.
 
 ## LangGraph (Graph API)
 
@@ -36,7 +36,7 @@ Current `Runner` contracts include resumable `RunState`, function-tool approval 
 
 Official docs: [Agents](https://openai.github.io/openai-agents-python/agents/), [Running agents](https://openai.github.io/openai-agents-python/running_agents/), [Orchestration](https://openai.github.io/openai-agents-python/multi_agent/), [Handoffs](https://openai.github.io/openai-agents-python/handoffs/), [Tracing](https://openai.github.io/openai-agents-python/tracing/), [Testing](https://openai.github.io/openai-agents-python/testing/).
 
-Do not target Agent Builder as a durable backend. OpenAI's 2026-06-03 update says Agent Builder and Evals are winding down and will be unavailable on the platform from 2026-11-30, recommending Agents SDK for code workflows: [AgentKit update](https://openai.com/index/introducing-agentkit/).
+Do not target Agent Builder as a durable backend. OpenAI retired Agent Builder and platform Evals on 2026-11-30, recommending Agents SDK for code workflows: [AgentKit update](https://openai.com/index/introducing-agentkit/).
 
 ## Claude Code Workflow tool
 
@@ -64,6 +64,32 @@ Map GraphSpec semantics as follows:
 Conformance tests for this target should assert: the script's `meta.phases` match the GraphSpec's declared phases; every node with an output contract passes a `schema`; every cycle has an explicit counter or budget guard; every `parallel` join has a documented behavior for `null` entries; and every protected action is bracketed by deterministic pre-check and post-state verification code. A mapping that relies on prompt text to enforce a bound is incomplete.
 
 Authoring reference: the `workflow-authoring` skill bundled with Claude Code; recheck it before implementation because the runtime API is not versioned separately.
+
+## Google Antigravity `run_workflow` tool
+
+**Verified against the built-in `run-workflow` reference:** 2026-12-07. Antigravity's `run_workflow` tool executes an async Python 3.8+ orchestration script in its own child process with top-level `await`.
+
+Map GraphSpec semantics as follows:
+
+| GraphSpec element | `run_workflow` construct | Notes |
+| --- | --- | --- |
+| Single-turn agent node | `await agent(prompt, schema=..., role=..., type_name=..., workspace=..., model=...)` | `schema` is required and validated by the child agent's `finish` tool; ending without `finish` fails the workflow. |
+| Stateful multi-turn agent | `a = agent(standing_prompt, role=...)` then `await a(turn_prompt, schema)` and `del a` | Turns on one agent execute serially in submission order; failed turns raise while keeping the agent usable. |
+| Deterministic tool node | `await call_tool(name, **args)` or plain Python logic | Raises `ToolError` (`.denied == True` when rejected by a pre-tool hook or permission boundary). Local project modules are not importable inside the workflow runner. |
+| Sequential item chain | `await pipeline(items, fn)` | Runs `fn(item)` one item at a time in input order. |
+| Concurrent fan-out and join | `await parallel(items, fn)` | Fail-fast barrier: if one item fails, sibling agents are cancelled and the call raises. Non-strict `join_behavior` requires catching errors inside an `async def` wrapper passed as `fn`. |
+| Bounded cycle | Python `while` loop with an explicit iteration counter | Encode `iteration_guard` directly; no native token-budget object is exposed inside the Python script. |
+| Workspace isolation | `workspace="branch"` or `workspace="share"` on `agent(...)` | Required whenever parallel agents mutate repository files concurrently; read-only nodes keep `"inherit"`. |
+| Pre-run trace inspection | `await trajectory(last=..., types=..., tools=...)` | Reads conversation steps recorded before `run_workflow` started; does not stream steps added mid-run and lacks cross-run `resumeFromRunId` checkpointing. |
+| Human approval and `ApprovalBinding` | Split across workflow invocations | Interactive user prompts inside `run_workflow` are denied automatically (`ToolError.denied`). Prepare the action digest and preview in stage one, collect human approval in the parent turn, and pass the bound token via `Args` to stage two, followed by deterministic post-state verification. |
+
+## Model Context Protocol (MCP) Tasks and Elicitation
+
+When GraphSpec nodes invoke external MCP servers (November 2026 specification updates and later):
+
+- Map long-running asynchronous tool or sub-agent nodes to **MCP Tasks**, recording task IDs, polling/notification bounds, timeouts, and cancellation behavior explicitly in `ImplementationMapping`.
+- Map human-input pause points at the tool boundary to **MCP Elicitation**, while keeping `ApprovalBinding` checks (action digest, exact scope, approver identity, expiry, single-use nonce) and authoritative post-state verification in deterministic server or harness code. An elicitation form response without digest binding is not a complete `protected_action` control.
+- When an MCP server ships companion `SKILL.md` playbooks ("Skills over MCP"), pin or record the server version and playbook digest in run provenance alongside prompt digests.
 
 ## Code-first harness
 

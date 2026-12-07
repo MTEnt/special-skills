@@ -27,14 +27,16 @@ A single-skill plugin keeps the skill under `skills/<name>/` too. Consistency be
 ---
 name: skill-name            # equals the directory name; lowercase, digits, single hyphens; max 64
 description: ...            # 1 to 1024 characters; see description-writing.md
-license: MIT                # optional
+license: MIT                # optional; non-empty string
+compatibility: ...          # optional; environment prerequisites, max 500 characters
+allowed-tools: ...          # optional; space-separated pre-approved tools, double-quote ${CLAUDE_SKILL_DIR} paths
 metadata:
   version: "1.2.0"          # required in this repository; semantic
   author: MTEnt
 ---
 ```
 
-Do not add a top-level `version` key; the specification puts version under `metadata`. Multi-line descriptions use `description: |`.
+Do not add a top-level `version` key; the specification puts version under `metadata`. Multi-line descriptions use `description: |`. The linter also rejects invisible or bidirectional Unicode characters, unsafe link schemes, and suspicious instructions hidden in HTML comments.
 
 ## Manifests
 
@@ -42,7 +44,7 @@ Both manifests carry the same `name` and `version`. `name` equals the directory 
 
 ## Hooks that run on both runtimes
 
-Reference scripts through `${CLAUDE_PLUGIN_ROOT}`; Codex exposes the same variable. Provide `command` for POSIX shells and `commandWindows` for Codex on Windows. Claude Code on Windows runs `command` through Git Bash, so the POSIX form must not assume `python3` exists:
+Reference scripts through `${CLAUDE_PLUGIN_ROOT}` and double-quote every `${CLAUDE_PLUGIN_ROOT}` or `${CLAUDE_SKILL_DIR}` expansion so paths containing spaces cannot split arguments; Codex exposes the same variable. Provide `command` for POSIX shells and `commandWindows` for Codex on Windows. Claude Code on Windows runs `command` through Git Bash, so the POSIX form must not assume `python3` exists:
 
 ```json
 "command": "if command -v python >/dev/null 2>&1; then python \"${CLAUDE_PLUGIN_ROOT}/hooks/x.py\"; else python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/x.py\"; fi",

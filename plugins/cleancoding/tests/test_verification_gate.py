@@ -32,12 +32,17 @@ class ClassificationTests(unittest.TestCase):
             "npm run test": "verification",
             "npm test": "verification",
             "cargo test": "verification",
+            "cargo nextest run": "verification",
+            "Invoke-Pester -Path tests": "verification",
             "python scripts/validate_repo.py": "verification",
             "sed -i 's/a/b/' file.py": "mutation",
             "echo hi > out.txt": "mutation",
+            "Set-Content -Path a.py -Value x": "mutation",
+            "Remove-Item -Force old.txt": "mutation",
             "git commit -m x": "mutation",
             "pip install requests": "mutation",
             "cat file.py": "neutral",
+            "Get-Content README.md": "neutral",
             "git status": "neutral",
             "ls -la": "neutral",
             "grep -rn foo src": "neutral",
@@ -81,6 +86,20 @@ class GateBehaviorTests(unittest.TestCase):
         self.post("Read")
         self.post("Bash", "git status")
         self.assertIsNone(self.handle(self.event("Stop", last_assistant_message="looked around")))
+
+    def test_preflight_advises_once_before_first_unverified_edit_and_strict_mode_denies(self) -> None:
+        first = self.handle(self.event("PreToolUse", tool_name="Edit", tool_input={"file_path": "a.py"}), at=1)
+        self.assertIn("pre-edit check", first["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("permissionDecision", first["hookSpecificOutput"])
+        second = self.handle(self.event("PreToolUse", tool_name="Edit", tool_input={"file_path": "b.py"}), at=2)
+        self.assertIsNone(second)
+
+        other = {"hook_event_name": "PreToolUse", "session_id": "strict-s", "tool_name": "Write", "tool_input": {"file_path": "a.py"}}
+        denied = GATE.handle_event(other, now=1, state_dir=self.state_dir, strict_preflight=True)
+        self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
+        GATE.handle_event({"hook_event_name": "PostToolUse", "session_id": "strict-s", "tool_name": "Bash", "tool_input": {"command": "pytest -q"}}, now=2, state_dir=self.state_dir, strict_preflight=True)
+        allowed = GATE.handle_event(other, now=3, state_dir=self.state_dir, strict_preflight=True)
+        self.assertIsNone(allowed)
 
     def test_mutation_without_receipt_blocks_once(self) -> None:
         self.post("Edit", at=1)

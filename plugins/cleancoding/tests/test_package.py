@@ -18,6 +18,8 @@ class PackageTests(unittest.TestCase):
             "hooks/verification_gate.py",
             "skills/cleancoding/SKILL.md",
             "skills/cleancoding/agents/openai.yaml",
+            "skills/cleancoding/references/task-contract.schema.json",
+            "skills/cleancoding/scripts/validate_task_contract.py",
             "evals/scenarios.json",
             "evals/rubric.json",
             "evals/run_behavior_suite.py",
@@ -47,7 +49,7 @@ class PackageTests(unittest.TestCase):
 
     def test_hooks_cover_the_gate_lifecycle(self) -> None:
         config = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(config["hooks"]), {"SessionStart", "PostToolUse", "Stop", "SessionEnd"})
+        self.assertEqual(set(config["hooks"]), {"SessionStart", "PreToolUse", "PostToolUse", "Stop", "SessionEnd"})
         for event in config["hooks"].values():
             for group in event:
                 for hook in group["hooks"]:

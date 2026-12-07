@@ -429,8 +429,10 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(f"Unknown scenarios: {sorted(missing)}")
     codex_version = subprocess.run([codex, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False).stdout.strip()
     skill_text = (skill_root / "SKILL.md").read_text(encoding="utf-8")
-    normalized_skill = skill_text.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
-    skill_digest = "sha256:" + hashlib.sha256(normalized_skill).hexdigest()
+    normalized_skill = skill_text.replace("\r\n", "\n").replace("\r", "\n")
+    skill_digest = "sha256:" + hashlib.sha256(normalized_skill.encode("utf-8")).hexdigest()
+    instruction_only = re.sub(r'(?m)^(\s*version:\s*)"[^"]+"(\s*)$', r'\1"0.0.0"\2', normalized_skill, count=1)
+    skill_instruction_digest = "sha256:" + hashlib.sha256(instruction_only.encode("utf-8")).hexdigest()
 
     def write_record(results: list[dict[str, Any]]) -> dict[str, Any]:
         ordered = sorted(results, key=lambda item: item["id"])
@@ -439,6 +441,7 @@ def main(argv: list[str] | None = None) -> int:
             "recorded_at": datetime.now(timezone.utc).isoformat(),
             "runner": codex_version,
             "skill_digest": skill_digest,
+            "skill_instruction_digest": skill_instruction_digest,
             "method": (
                 "Independent fresh routing sessions in a disposable copy of the skill; deterministic scenario artifacts validated against exact public schemas and semantic checks; no model-artifact quality claim; raw routing runs and the temporary workspace discarded."
                 if args.artifact_source == "deterministic"

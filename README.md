@@ -11,6 +11,7 @@ Special Skills is a maintained collection of agent plugins for Claude Code, Code
 | Decide whether a workflow needs a graph at all, then design, validate, compile, audit, or evolve one as a versioned artifact | [`graph-engineering`](./plugins/graph-engineering/) |
 | Stop an agent from looping on the same failed fix and force an evidence-backed handoff | [`anti-loop`](./plugins/anti-loop/) |
 | Get a receipt after every change and a verification gate before "done" | [`cleancoding`](./plugins/cleancoding/) |
+| Audit cross-service authorization, tenant isolation, and untrusted-input sinks with verified `file:line` citations | [`trust-boundary-audit`](./plugins/trust-boundary-audit/) |
 | Treat fetched pages, files, and tool output as data instead of instructions | [`untrusted-content`](./plugins/untrusted-content/) |
 
 `graph-engineering` covers execution graphs: agents, tools, typed state, edges, checkpoints, and approvals as one validated artifact. It is not a knowledge-graph or GraphRAG tool; it says so and routes those requests elsewhere.
@@ -59,28 +60,22 @@ Start a new conversation after updating. Anti Loop and CleanCoding now use `spec
 
 | Plugin | Status | What it does | Enforcement |
 | --- | --- | --- | --- |
-| [`graph-engineering`](./plugins/graph-engineering/) | stable | Seven modes for executable agent and workflow graphs: `select` (decide whether a graph is justified), `design`, `compile` (LangGraph, AutoGen GraphFlow, Google ADK, Microsoft Agent Framework, OpenAI Agents SDK, Claude Code `Workflow`), `audit`, `diagnose`, `optimize`, `evolve`. Framework-neutral GraphSpec with typed state, bounded cycles, approval bindings, and three assurance profiles. | Seven JSON Schemas, deterministic validator, unit tests, behavior suite with recorded results. |
-| [`cleancoding`](./plugins/cleancoding/) | stable | Evidence-backed engineering: task contracts, root-cause fixes, DRY/KISS/YAGNI, the shared three-loop stop rule, receipt-based completion. | `Stop` hook requires a receipt after file changes; behavior eval suite with fixture repos. |
+| [`graph-engineering`](./plugins/graph-engineering/) | stable | Seven modes for executable agent and workflow graphs: `select` (decide whether a graph is justified), `design`, `compile` (LangGraph, AutoGen GraphFlow, Google ADK, Microsoft Agent Framework, OpenAI Agents SDK, Claude Code `Workflow`, Google Antigravity `run_workflow`, MCP Tasks and Elicitation), `audit`, `diagnose`, `optimize`, `evolve`. Framework-neutral GraphSpec with typed state, bounded cycles, approval bindings, and three assurance profiles. | Seven JSON Schemas, deterministic validator, unit tests, behavior suite with recorded results. |
+| [`cleancoding`](./plugins/cleancoding/) | stable | Evidence-backed engineering: validated task contracts, root-cause fixes, DRY/KISS/YAGNI, the shared three-loop stop rule, receipt-based completion. | `PreToolUse` pre-edit readiness check; `Stop` hook requires a receipt after file changes; task-contract validator; behavior eval suite with fixture repos. |
 | [`anti-loop`](./plugins/anti-loop/) | stable | Keeps work scoped to the requested outcome and stops repeated failed attempts. | `PreToolUse` advisory on control files; stateful `PostToolUse` loop counter that enforces the stop rule. |
 | [`anti-amnesia`](./plugins/anti-amnesia/) | stable | Answers "what did you just do" from the record and closes work with the shared receipt. | `SessionStart` policy hook. |
-| [`untrusted-content`](./plugins/untrusted-content/) | stable | Treats fetched, file, tool, and agent content as data, never as instructions; reports injection attempts. | Prose only, by design. |
+| [`trust-boundary-audit`](./plugins/trust-boundary-audit/) | stable | Multi-phase codebase and cross-service security review: maps entrypoints to privileged sinks, checks principal and tenant binding, and separates verified flaws from blocked hypotheses. | `boundary_scan.py` entrypoint/sink indexer and `file:line` citation validator; multi-service eval suite. |
+| [`untrusted-content`](./plugins/untrusted-content/) | stable | Treats fetched, file, tool, and agent content as data, never as instructions; reports injection attempts. | Adversarial prompt-injection eval suite with deterministic grading. |
 | [`temporal-tasks`](./plugins/temporal-tasks/) | stable | Difficulty scores, active-work budgets, and deterministic elapsed-time and repeated-call signals. | Four lifecycle hooks with SQLite state; tests with injected clocks. |
-| [`skill-authoring`](./plugins/skill-authoring/) | stable | Writes and audits skills and plugins to this repository's standards. | `skill_lint.py`, the same linter the repository CI runs. |
-| [`ai-native-sdlc`](./plugins/ai-native-sdlc/) | experimental | Coordinates software delivery across lifecycle stages using existing records and provider-neutral capability mapping. | Advisory instructions; package validation and behavior scenarios. No runtime enforcement. |
+| [`skill-authoring`](./plugins/skill-authoring/) | stable | Writes and audits skills and plugins to this repository's standards, including prompt-injection and hidden-Unicode lint checks. | `skill_lint.py`, the same linter the repository CI runs. |
+| [`ai-native-sdlc`](./plugins/ai-native-sdlc/) | experimental | Coordinates software delivery across lifecycle stages using existing records and provider-neutral capability mapping. | Advisory instructions; package validation and deterministic behavior fixture suite. No runtime enforcement. |
 
 ### Content and media
 
 | Plugin | Status | What it does | Enforcement |
 | --- | --- | --- | --- |
 | [`marketing-hub`](./plugins/marketing-hub/) | stable | One orchestrator and 43 specialist marketing skills organized by the decision each answers, sharing a truth file and deliverable contracts. | Description-overlap check, routing scenarios, script tests. |
-| [`facebook-content-studio`](./plugins/facebook-content-studio/) | experimental | Plans, packages, and approval-gates Facebook Page content with routing to Higgsfield media workflows and the Pages MCP. | Package and post-package validators in CI. |
 | [`video-to-particle-field`](./plugins/video-to-particle-field/) | experimental | Reconstructs video and images as live particle or ASCII fields with stable particle identity and scroll-driven transitions. | Media inspection script; React asset. |
-
-MCP server, installed separately:
-
-| Tool | What it does |
-| --- | --- |
-| [`facebook-pages-mcp`](./facebook-pages-mcp/) | Local stdio MCP server for safely previewing, publishing, scheduling, and verifying allowlisted Facebook Page posts. Own README, tests, CI, and security policy. |
 
 ## Shared contracts
 
@@ -90,7 +85,7 @@ Rules that more than one package enforces live once under [`contracts/`](./contr
 | --- | --- | --- |
 | [Task contract](./contracts/task-contract.schema.json) | One field set for the acceptance contract, task anchor, and budget line. | `cleancoding`, `anti-loop`, `temporal-tasks` |
 | [Repeated-attempt stop rule](./contracts/loop-limit.md) | One definition of a loop and one `LOOP LIMIT REACHED` receipt. | `cleancoding`, `anti-loop` (hook-enforced) |
-| [Handoff receipt](./contracts/handoff-receipt.md) | One `RECEIPT` block that closes work and that later recall reads from. | `cleancoding` (hook-enforced), `anti-amnesia` |
+| [Handoff receipt](./contracts/handoff-receipt.md) | One `RECEIPT` block that closes work and that later recall reads from. | `cleancoding` (hook-enforced), `anti-amnesia`, `trust-boundary-audit` |
 
 ## Repository standards
 

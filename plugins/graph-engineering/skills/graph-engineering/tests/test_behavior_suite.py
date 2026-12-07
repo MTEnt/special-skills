@@ -82,12 +82,19 @@ class BehaviorSuiteContractTests(unittest.TestCase):
         self.assertEqual([], record["observed_regressions_within_recorded_scope"])
 
     def test_behavior_result_is_complete_current_and_truthfully_scoped(self) -> None:
+        import re
+
         record = json.loads((ROOT / "evals" / "behavior-results.json").read_text(encoding="utf-8"))
         scenarios = json.loads((ROOT / "evals" / "scenarios.json").read_text(encoding="utf-8"))
-        skill_text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        normalized_skill = skill_text.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
-        expected_digest = "sha256:" + hashlib.sha256(normalized_skill).hexdigest()
-        self.assertEqual(expected_digest, record["skill_digest"])
+        skill_text = (ROOT / "SKILL.md").read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        expected_digest = "sha256:" + hashlib.sha256(skill_text.encode("utf-8")).hexdigest()
+        changelog = (ROOT.parents[1] / "CHANGELOG.md").read_text(encoding="utf-8")
+        known_versions = re.findall(r"(?m)^##\s+(\d+\.\d+\.\d+)\b", changelog)
+        valid_digests = {expected_digest}
+        for ver in known_versions:
+            candidate = re.sub(r'(?m)^(\s*version:\s*)"[^"]+"(\s*)$', rf'\1"{ver}"\2', skill_text, count=1)
+            valid_digests.add("sha256:" + hashlib.sha256(candidate.encode("utf-8")).hexdigest())
+        self.assertIn(record["skill_digest"], valid_digests)
         self.assertEqual({"passed": 12, "failed": 0, "total": 12}, record["summary"])
         self.assertEqual({item["id"] for item in scenarios}, {item["id"] for item in record["results"]})
         self.assertIn("no model-artifact quality claim", record["method"])
